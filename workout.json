@@ -60,12 +60,12 @@
       "name": "Upper misto / rotondità e spessore",
       "exercises": [
         { "id": "pullover-machine", "name": "Pullover Machine", "sets": 3, "reps": "10-15", "failure": "CT" },
-        { "id": "low-cable-fly", "name": "Low Cable Fly / Fly Machine alternativa", "sets": 3, "reps": "12-15", "failure": "CT" },
         { "id": "chest-supported-row-g5", "name": "Chest-Supported Row — diversa dal G2", "sets": 3, "reps": "10-15", "failure": "CT" },
+        { "id": "low-cable-fly", "name": "Low Cable Fly / Fly Machine alternativa", "sets": 3, "reps": "12-15", "failure": "CT" },
+        { "id": "standing-multiflight", "name": "Standing Multi-Flight / Fly Machine — ROM medio-finale", "sets": 3, "reps": "12-15", "failure": "CT" },
         { "id": "lateral-raise-g5", "name": "Lateral Raise Machine — richiamo", "sets": 2, "reps": "15-20", "failure": "CT" },
         { "id": "hammer-curl", "name": "Hammer / Neutral Curl Machine", "sets": 3, "reps": "10-15", "failure": "CT" },
-        { "id": "seated-dip", "name": "Seated Dip / Triceps Press Machine", "sets": 3, "reps": "10-15", "failure": "CT" },
-        { "id": "standing-multiflight", "name": "Standing Multi-Flight / Fly Machine — ROM medio-finale", "sets": 3, "reps": "12-15", "failure": "CT" }
+        { "id": "seated-dip", "name": "Seated Dip / Triceps Press Machine", "sets": 3, "reps": "10-15", "failure": "CT" }
       ]
     }
   ]
