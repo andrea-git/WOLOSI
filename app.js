@@ -652,6 +652,7 @@
                   liveSession.exercises[effectiveId] = liveLog;
                   state.autoCopiedRows.add(rowKey);
                   scheduleSave(liveSession);
+                  renderDaySummary(day, liveSession);
 
                   loadInput.value = previousLoad;
                   repsInput.value = previousReps;
@@ -757,6 +758,88 @@
       card.dataset.exerciseId = effectiveId;
       els.exerciseList.appendChild(fragment);
     }
+    renderDaySummary(day, session);
+  }
+
+  // Primary muscle groups by stable plan slot, shared by its alternatives.
+  const summaryMuscles = {
+    'incline-chest-press':'Petto', 'horizontal-chest-press':'Petto', 'pec-deck':'Petto', 'standing-chest-press':'Petto',
+    'lateral-raise-g1':'Deltoidi laterali', 'cable-lateral-raise-g1':'Deltoidi laterali',
+    'triceps-extension-g1':'Tricipiti', 'pushdown':'Tricipiti',
+    'row-a':'Dorso alto', 'row-b':'Gran dorsale', 'converging-vertical-pull':'Gran dorsale', 'second-vertical-pull':'Gran dorsale',
+    'reverse-pec-deck':'Deltoidi posteriori', 'preacher-curl':'Bicipiti', 'standing-curl':'Bicipiti',
+    'belt-squat':'Quadricipiti', 'super-lunge':'Glutei', 'leg-extension':'Quadricipiti', 'seated-leg-curl':'Femorali',
+    'leg-curl':'Femorali', 'hip-thrust':'Glutei', 'panatta-3d-abductor':'Abduttori', 'calf-machine':'Polpacci',
+    'shoulder-press':'Deltoidi anteriori', 'lateral-raise-g4':'Deltoidi laterali', 'face-pull':'Deltoidi posteriori',
+    'shrug-machine':'Trapezi', 'chest-press-g4':'Petto', 'curl-machine-g4':'Bicipiti', 'triceps-extension-g4':'Tricipiti',
+    'pullover-machine':'Gran dorsale', 'chest-supported-row-g5':'Dorso alto', 'low-cable-fly':'Petto',
+    'standing-multiflight':'Petto', 'lateral-raise-g5':'Deltoidi laterali', 'hammer-curl':'Bicipiti e brachiale',
+    'seated-dip':'Tricipiti',
+  };
+
+  function calculateDaySummary(day, session) {
+    const groups = new Map();
+    const counted = new Set();
+    for (const exercise of day.exercises) {
+      const muscle = summaryMuscles[exercise.id] || 'Altri muscoli';
+      const group = groups.get(muscle) || { planned:0, done:0, reps:0 };
+      const selected = selectedVariant(day, exercise, session);
+      const selectedLog = normalizeExerciseLog(session.exercises?.[selected.id], exercise.sets);
+      group.planned += exercise.optional && !hasVariantLog(session.exercises?.[selected.id]) ? 0 : selectedLog.setCount;
+      for (const variant of slotVariants(day, exercise)) {
+        if (counted.has(variant.id)) continue;
+        counted.add(variant.id);
+        const raw = session.exercises?.[variant.id];
+        if (!raw) continue;
+        const log = normalizeExerciseLog(raw, exercise.sets);
+        for (let i=0;i<log.setCount;i++) {
+          const load = String(log.loads[i] ?? '').trim();
+          const reps = String(log.reps[i] ?? '').trim();
+          if (!load || !reps || !Number.isFinite(Number(load)) || !Number.isFinite(Number(reps)) || Number(reps)<=0) continue;
+          group.done++;
+          group.reps += Number(reps);
+        }
+      }
+      groups.set(muscle, group);
+    }
+    return groups;
+  }
+
+  function renderDaySummary(day, session) {
+    if (day.id !== state.activeDayId || session.date !== state.date) return;
+    let card = els.exerciseList.querySelector('.day-summary');
+    if (!card) {
+      card = document.createElement('section');
+      card.className = 'exercise-card day-summary';
+      els.exerciseList.appendChild(card);
+    }
+    const groups = calculateDaySummary(day, session);
+    const totals = [...groups.values()].reduce((a,g)=>({planned:a.planned+g.planned,done:a.done+g.done,reps:a.reps+g.reps}),{planned:0,done:0,reps:0});
+    card.replaceChildren();
+    const title = document.createElement('h2');
+    title.textContent = 'Riepilogo ' + day.id;
+    title.style.cssText = 'font-size:18px;margin:0 0 10px';
+    card.append(title);
+    const table = document.createElement('table');
+    table.style.cssText = 'width:100%;border-collapse:collapse;font-size:13px;color:#334155';
+    const addRow = (values, header=false, total=false) => {
+      const tr = document.createElement('tr');
+      values.forEach((value,i)=>{
+        const cell=document.createElement(header?'th':'td');
+        cell.textContent=String(value);
+        cell.style.cssText='padding:8px 4px;border-bottom:1px solid #cbd5e1;text-align:'+(i===0?'left':'right')+';font-weight:'+(header||total?'700':'500');
+        tr.append(cell);
+      });
+      table.append(tr);
+    };
+    addRow(['Muscoli principali','Serie','Reps'],true);
+    for (const [muscle,g] of groups) addRow([muscle,g.done+' / '+g.planned,g.reps]);
+    addRow(['Totale',totals.done+' / '+totals.planned,totals.reps],false,true);
+    card.append(table);
+    const note=document.createElement('div');
+    note.style.cssText='font-size:11px;color:#64748b;margin-top:8px';
+    note.textContent='Serie completate / previste. Reps delle serie con kg e ripetizioni registrati. Muscoli principali, senza doppio conteggio del lavoro indiretto.';
+    card.append(note);
   }
 
   function startWorkoutTimer() {
@@ -930,6 +1013,7 @@
     values[setIndex] = value;
     session.exercises[effectiveId] = { ...current, [field]: values };
     scheduleSave(session);
+    renderDaySummary(day, session);
   }
 
   function updateNotes(day, exercise, effectiveId, value) {
