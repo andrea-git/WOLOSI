@@ -282,7 +282,7 @@
     for (const exercise of day.exercises) {
       if (exercise.optional) continue;
 
-      const effectiveId = getExerciseOverride(day, exercise).id || exercise.id;
+      const effectiveId = selectedVariant(day, exercise, session).id;
       const log = normalizeExerciseLog(session.exercises?.[effectiveId], exercise.sets);
 
       for (let i = 0; i < log.setCount; i += 1) {
@@ -470,14 +470,15 @@
 
     const session = getOrCreateSession(day);
     renderWorkoutTotalTimer(session);
-    const previous = getPreviousSessions(day.id, state.date, 3);
-
     for (const exercise of day.exercises) {
       const fragment = els.template.content.cloneNode(true);
       const card = fragment.querySelector('.exercise-card');
-      const slotKey = exerciseSlotKey(day, exercise);
-      const override = getExerciseOverride(day, exercise);
-      const effectiveId = override.id || exercise.id;
+      const variant = selectedVariant(day, exercise, session);
+      const slotKey = variant.key;
+      const override = variant.override;
+      const effectiveId = variant.id;
+      const previous = getPreviousSessions(day.id, state.date, 3, effectiveId);
+      setupVariantCarousel(card, day, exercise, session, variant);
       const displayName = String(override.name || exercise.name || '').trim() || exercise.name;
       const current = normalizeExerciseLog(session.exercises[effectiveId], exercise.sets);
       const prev1 = normalizeExerciseLog(previous[0]?.exercises?.[effectiveId], exercise.sets);
@@ -959,15 +960,16 @@
     }
 
     for (const exercise of day.exercises) {
-      const effectiveId = getExerciseOverride(day, exercise).id || exercise.id;
+      const effectiveId = selectedVariant(day, exercise, session).id;
       session.exercises[effectiveId] = normalizeExerciseLog(session.exercises[effectiveId], exercise.sets);
     }
     return session;
   }
 
-  function getPreviousSessions(dayId, date, limit) {
+  function getPreviousSessions(dayId, date, limit, exerciseId = null) {
     return state.store.sessions
-      .filter((s) => s.dayId === dayId && s.date < date && hasAnyData(s))
+      .filter((s) => s.dayId === dayId && s.date < date &&
+        (exerciseId ? hasVariantLog(s.exercises?.[exerciseId]) : hasAnyData(s)))
       .sort((a, b) => b.date.localeCompare(a.date))
       .slice(0, limit);
   }
@@ -1047,9 +1049,99 @@
     return `${day.id}:${exercise.id}`;
   }
 
-  function getExerciseOverride(day, exercise) {
+  function slotVariants(day, exercise) {
     const overrides = ensureOverridesStore();
-    return overrides[exerciseSlotKey(day, exercise)] || {};
+    const base = exerciseSlotKey(day, exercise);
+    const keys = [base, ...(Array.isArray(overrides[base]?.variantKeys) ? overrides[base].variantKeys : [])];
+    return [...new Set(keys)].filter(key => key === base || overrides[key]?.id).map(key => ({
+      key,
+      id: overrides[key]?.id || exercise.id,
+      override: overrides[key] || {},
+    }));
+  }
+
+  function hasVariantLog(log) {
+    if (!log) return false;
+    const normalized = normalizeExerciseLog(log, 1);
+    return hasExerciseSeriesData(normalized) || !!String(normalized.notes || '').trim();
+  }
+
+  function selectedVariant(day, exercise, session) {
+    const variants = slotVariants(day, exercise);
+    const base = variants[0].key;
+    function choice(s, requireData) {
+      const selected = variants.find(v => v.key === s?.variantSelections?.[base]);
+      if (selected && (!requireData || hasVariantLog(s?.exercises?.[selected.id]))) return selected;
+      return variants.find(v => hasVariantLog(s?.exercises?.[v.id]));
+    }
+    const current = choice(session, false);
+    if (current) return current;
+    const earlier = state.store.sessions.filter(s => s.dayId === day.id && s.date < (session?.date || state.date))
+      .sort((a,b) => b.date.localeCompare(a.date));
+    for (const prior of earlier) {
+      const used = choice(prior, true);
+      if (used) return used;
+    }
+    return variants[0];
+  }
+
+  function selectSlotVariant(session, base, variant) {
+    session.variantSelections = { ...(session.variantSelections || {}), [base]: variant.key };
+    session.updatedAt = Date.now();
+    upsertSession(session);
+    renderExercises();
+  }
+
+  function setupVariantCarousel(card, day, exercise, session, current) {
+    const variants = slotVariants(day, exercise);
+    const base = variants[0].key;
+    const index = variants.findIndex(v => v.key === current.key);
+    const bar = document.createElement('div');
+    bar.className = 'variant-carousel';
+    bar.style.cssText = 'display:flex;align-items:center;gap:6px;margin-bottom:8px;touch-action:pan-y';
+    function button(label, title, action) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.setAttribute('aria-label', title);
+      b.style.cssText = 'border:1px solid #94a3b8;border-radius:7px;background:#f8fafc;color:#334155;padding:6px 9px;font-size:12px;font-weight:700';
+      b.addEventListener('click', action);
+      return b;
+    }
+    const step = delta => selectSlotVariant(session, base, variants[(index + delta + variants.length) % variants.length]);
+    if (variants.length > 1) {
+      bar.append(button('‹', 'Variante precedente', () => step(-1)));
+      const label = document.createElement('span');
+      label.style.cssText = 'flex:1;text-align:center;font-size:12px;font-weight:700;color:#475569';
+      label.textContent = (index === 0 ? 'Originale' : 'Variante ' + index) + ' · ' + (index + 1) + '/' + variants.length;
+      bar.append(label, button('›', 'Variante successiva', () => step(1)));
+      let start = null;
+      bar.addEventListener('touchstart', e => { const t = e.touches[0]; start = { x:t.clientX, y:t.clientY }; }, {passive:true});
+      bar.addEventListener('touchend', e => {
+        if (!start) return;
+        const t = e.changedTouches[0], dx = t.clientX-start.x, dy=t.clientY-start.y;
+        start = null;
+        if (Math.abs(dx)>45 && Math.abs(dx)>Math.abs(dy)*1.5) step(dx<0 ? 1 : -1);
+      }, {passive:true});
+    }
+    bar.append(button('+ Variante', 'Aggiungi variante', () => {
+      const name = window.prompt('Nome della variante:');
+      if (!name?.trim()) return;
+      const suggested = sanitizeExerciseId(name);
+      const raw = window.prompt('ID univoco della variante:', suggested);
+      if (raw === null) return;
+      const id = sanitizeExerciseId(raw);
+      if (!id || hasDuplicateEffectiveId(day, null, id)) {
+        alert('ID vuoto o già presente in ' + day.id);
+        return;
+      }
+      const key = base + ':variant:' + Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+      const overrides = ensureOverridesStore();
+      overrides[key] = { id, name: name.trim() };
+      overrides[base] = { ...(overrides[base] || {}), variantKeys: [...variants.slice(1).map(v => v.key), key] };
+      selectSlotVariant(session, base, { key, id });
+    }));
+    card.prepend(bar);
   }
 
   function setExerciseOverride(slotKey, patch, rerender = false) {
@@ -1357,7 +1449,7 @@
     const ctx = state.historyContext;
     if (!ctx) return;
 
-    const all = getPreviousSessions(ctx.day.id, state.date, Number.MAX_SAFE_INTEGER);
+    const all = getPreviousSessions(ctx.day.id, state.date, Number.MAX_SAFE_INTEGER, ctx.effectiveId);
     const visible = all.slice(0, ctx.limit);
     const needed = all.slice(0, Math.min(all.length, ctx.limit + 1));
 
@@ -1515,7 +1607,7 @@
       return;
     }
 
-    if (hasDuplicateEffectiveId(ctx.day, ctx.exercise, nextId)) {
+    if (hasDuplicateEffectiveId(ctx.day, ctx.slotKey, nextId)) {
       alert(`ID già usato in ${ctx.day.id}: ${nextId}`);
       return;
     }
@@ -1525,12 +1617,9 @@
     renderExercises();
   }
 
-  function hasDuplicateEffectiveId(day, currentExercise, candidateId) {
-    return day.exercises.some((exercise) => {
-      if (exercise === currentExercise) return false;
-      const effectiveId = getExerciseOverride(day, exercise).id || exercise.id;
-      return effectiveId === candidateId;
-    });
+  function hasDuplicateEffectiveId(day, currentKey, candidateId) {
+    return day.exercises.some(exercise => slotVariants(day, exercise)
+      .some(variant => variant.key !== currentKey && variant.id === candidateId));
   }
 
   function sanitizeExerciseId(value) {
