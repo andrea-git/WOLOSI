@@ -731,6 +731,28 @@
       notes.value = current.notes || '';
       notes.addEventListener('input', () => updateNotes(day, exercise, effectiveId, notes.value));
 
+      // Read-only notes from the same historical sessions as the set columns.
+      const previousNotes = [
+        { date: previous[0]?.date, value: prev1.notes },
+        { date: previous[1]?.date, value: prev2.notes },
+      ];
+      let notesAnchor = notes;
+      for (const entry of previousNotes) {
+        const value = String(entry.value || '').trim();
+        if (!entry.date || !value) continue;
+        const item = document.createElement('div');
+        item.className = 'previous-exercise-note';
+        item.style.cssText = 'margin-top:6px;padding:7px 9px;border:1px solid #cbd5e1;border-radius:8px;background:#f1f5f9;color:#334155;font-size:13px;overflow-wrap:anywhere';
+        const label = document.createElement('strong');
+        label.textContent = 'Note ' + shortDate(entry.date);
+        const body = document.createElement('div');
+        body.style.whiteSpace = 'pre-wrap';
+        body.textContent = value;
+        item.append(label, body);
+        notesAnchor.after(item);
+        notesAnchor = item;
+      }
+
       card.dataset.exerciseId = effectiveId;
       els.exerciseList.appendChild(fragment);
     }
