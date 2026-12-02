@@ -30,7 +30,6 @@
     },
     totalTimerIntervalId: null,
     startupTarget: null,
-    autoCopiedRows: new Set(),
   };
 
   const els = {
@@ -642,7 +641,6 @@
           liveLog.rir[i] = '';
           liveLog.performanceEvaluation = null;
           liveSession.exercises[effectiveId] = liveLog;
-          state.autoCopiedRows.add(`${liveSession.id}:${effectiveId}:${i}`);
           liveSession.updatedAt = Date.now();
           upsertSession(liveSession);
           renderExercises();
@@ -653,12 +651,11 @@
             if (i > 0) {
               const liveSession = getOrCreateSession(day);
               const liveLog = normalizeExerciseLog(liveSession.exercises[effectiveId], exercise.sets);
-              const rowKey = `${liveSession.id}:${effectiveId}:${i}`;
               const rowIsEmpty = !String(liveLog.loads?.[i] ?? '').trim()
                 && !String(liveLog.reps?.[i] ?? '').trim()
                 && !String(liveLog.rir?.[i] ?? '').trim();
 
-              if (rowIsEmpty && !state.autoCopiedRows.has(rowKey)) {
+              if (rowIsEmpty) {
                 const previousLoad = String(liveLog.loads?.[i - 1] ?? '').trim();
                 const previousReps = String(liveLog.reps?.[i - 1] ?? '').trim();
                 const previousRir = String(liveLog.rir?.[i - 1] ?? '').trim();
@@ -669,7 +666,6 @@
                   liveLog.reps[i] = previousReps;
                   liveLog.rir[i] = previousRir;
                   liveSession.exercises[effectiveId] = liveLog;
-                  state.autoCopiedRows.add(rowKey);
                   scheduleSave(liveSession);
                   renderDaySummary(day, liveSession);
 
