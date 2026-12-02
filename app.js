@@ -604,7 +604,10 @@
         const tr = document.createElement('tr');
         tr.dataset.setIndex = String(i);
         tr.innerHTML = `
-          <td>${i + 1}</td>
+          <td>
+            <div>${i + 1}</div>
+            <button type="button" class="clear-set-btn" aria-label="Svuota serie ${i + 1}" title="Svuota serie ${i + 1}" style="display:block;margin:3px auto 0;padding:0;width:23px;height:25px;border:1px solid #ef4444;border-radius:6px;background:#fff;color:#b91c1c;font-size:18px;font-weight:700;line-height:1">×</button>
+          </td>
           <td>
             <div class="today-set">
               <label>
@@ -628,6 +631,22 @@
         const loadInput = tr.querySelector('.load-input');
         const repsInput = tr.querySelector('.reps-input');
         const rirInput = tr.querySelector('.rir-input');
+
+        const clearSetBtn = tr.querySelector('.clear-set-btn');
+        clearSetBtn.addEventListener('click', () => {
+          const liveSession = getOrCreateSession(day);
+          const liveLog = normalizeExerciseLog(liveSession.exercises[effectiveId], exercise.sets);
+          if (![liveLog.loads[i], liveLog.reps[i], liveLog.rir[i]].some(v => String(v ?? '').trim())) return;
+          liveLog.loads[i] = '';
+          liveLog.reps[i] = '';
+          liveLog.rir[i] = '';
+          liveLog.performanceEvaluation = null;
+          liveSession.exercises[effectiveId] = liveLog;
+          state.autoCopiedRows.add(`${liveSession.id}:${effectiveId}:${i}`);
+          liveSession.updatedAt = Date.now();
+          upsertSession(liveSession);
+          renderExercises();
+        });
 
         [loadInput, repsInput, rirInput].forEach((input) => {
           input.addEventListener('focus', () => {
