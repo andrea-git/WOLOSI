@@ -1322,3 +1322,73 @@ textarea {
   opacity: .35;
   pointer-events: none;
 }
+
+
+/* Exercise cards — presentation only, all existing controls retained. */
+#exerciseList .exercise-card:not(.day-summary) {
+  padding: 14px; border-color: #d7dee8; border-radius: 15px;
+  box-shadow: 0 2px 8px rgba(15,23,42,.06) !important;
+  color: #172033; background: #fff;
+}
+.exercise-card .variant-carousel { margin-bottom: 10px !important; justify-content: flex-end; }
+.exercise-card .variant-carousel button { border-color: #d6dfeb !important; background: #f5f7fa !important; padding: 6px 10px !important; }
+.exercise-title-block { margin-bottom: 12px; }
+.exercise-title-block .exercise-name { font-size: 19px; line-height: 1.24; font-weight: 780; letter-spacing: -.025em; color: #111827; }
+.exercise-title-block .exercise-meta { color: #64748b; font-size: 12px; font-weight: 650; margin-top: 4px; }
+.exercise-card .exercise-head-row { display: grid; grid-template-columns: minmax(0,1fr) 106px; gap: 12px; margin-bottom: 14px; align-items: start; }
+.exercise-card .exercise-side { width: auto; min-width: 0; display: block; }
+.exercise-card .exercise-machine-block { margin-top: 0; gap: 9px; }
+.exercise-card .machine-field { color: #64748b !important; font-weight: 650; letter-spacing: .04em; }
+.exercise-card .machine-input { background: #f8fafc; border-color: #d7dee8 !important; border-radius: 8px; font-weight: 650; font-size: 16px !important; }
+.exercise-card .exercise-id-row { display: grid; grid-template-columns: minmax(0,1fr); gap: 4px; }
+.exercise-card .exercise-id-display { border: 0; padding: 2px 0; background: transparent; gap: 4px; }
+.exercise-card .exercise-id-label { color: #64748b; font-size: 10px; font-weight: 650; }
+.exercise-card .exercise-id-value { font-size: 11px; font-weight: 500; color: #475569; }
+.exercise-card .exercise-id-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+.exercise-card .edit-name-btn, .exercise-card .edit-id-btn { min-height: 28px; padding: 5px 8px; border-color: #d7dee8 !important; background: #f8fafc; color: #475569; font-size: 10px; font-weight: 650; }
+.exercise-card .machine-photo-area, .exercise-card .machine-photo-box { width: 100%; }
+.exercise-card .machine-photo-box { min-height: 78px; border-color: #d7dee8; border-radius: 9px; }
+.exercise-card .machine-photo-open { height: 78px; }
+.exercise-card .machine-photo-controls { display: flex; gap: 6px; justify-content: center; }
+.exercise-card .machine-photo-controls button { display: inline-grid; place-items: center; width: 38px; min-height: 32px; border-color: #d7dee8 !important; padding: 5px; }
+.exercise-card .machine-photo-controls .machine-photo-remove { border-color: #fecaca !important; background: #fff7f7; }
+.exercise-card .machine-photo-area [hidden] { display: none !important; }
+.exercise-card .machine-photo-add { border-color: #d7dee8; color: #475569; background: #fff; padding: 5px 8px; min-height: 34px; }
+.exercise-recording-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 10px 0 7px; border-top: 1px solid #e6ebf2; }
+.exercise-section-label, .exercise-notes-label { font-size: 12px; font-weight: 700; color: #475569; }
+.exercise-recording-head .exercise-actions { gap: 5px; }
+.exercise-recording-head .copy-last-btn, .exercise-recording-head .clear-today-btn { min-height: 31px; border-color: #d7dee8; border-radius: 7px; padding: 5px 8px; font-weight: 650; }
+.exercise-recording-head .clear-today-btn { border-color: #fecaca; }
+.exercise-card .load-grid th { background: #f4f6f9; color: #475569; font-weight: 700; }
+.exercise-card .load-grid th:first-child { border-radius: 7px 0 0 7px; }
+.exercise-card .load-grid th:last-child { border-radius: 0 7px 7px 0; }
+.exercise-card .load-grid th, .exercise-card .load-grid td { border-bottom-color: #e6ebf2; }
+.exercise-card .today-set { gap: 4px; }
+.exercise-card .today-set label > span { color: #64748b; font-weight: 650; }
+.exercise-card .today-set input { background: #f5f7fa; border-color: #d7dee8 !important; border-radius: 7px; font-size: 16px !important; font-weight: 750; color: #111827; }
+.exercise-card .today-set input:focus { background: #fff; }
+.exercise-card .history-main { color: #172033; font-weight: 750; }
+.exercise-card .history-rir { color: #64748b; font-weight: 650; }
+.exercise-card .clear-set-btn { background: #fff7f7 !important; border-color: #fecaca !important; color: #b91c1c !important; }
+.exercise-card .table-actions-row { padding: 5px 0 9px; border-bottom: 1px solid #e6ebf2; margin-bottom: 10px; }
+.exercise-card .history-open-btn, .exercise-card .stopwatch button, .exercise-card .remove-set-btn { border-color: #d7dee8 !important; background: #f8fafc; }
+.exercise-card .stopwatch-display { font-weight: 750; }
+.exercise-card .add-set-btn, .exercise-card .remove-set-btn { font-weight: 650; }
+.exercise-card .notes { margin-top: 5px; background: #fafbfc; border-color: #d7dee8 !important; font-weight: 500; }
+.exercise-card .previous-exercise-note { border-color: #e2e8f0 !important; background: #f3f6fa !important; }
+@media (max-width: 430px) {
+  #exerciseList .exercise-card:not(.day-summary) { padding: 10px; }
+  .exercise-title-block .exercise-name { font-size: 18px; }
+  .exercise-card .exercise-head-row { grid-template-columns: minmax(0,1fr) 90px; gap: 9px; }
+  .exercise-card .machine-photo-open { height: 70px; }
+  .exercise-card .machine-photo-box { min-height: 70px; }
+  .exercise-card .load-grid th:first-child, .exercise-card .load-grid td:first-child { width: 11%; }
+  .exercise-card .load-grid th:nth-child(2), .exercise-card .load-grid td:nth-child(2) { width: 43%; }
+  .exercise-card .load-grid th:nth-child(3), .exercise-card .load-grid td:nth-child(3),
+  .exercise-card .load-grid th:nth-child(4), .exercise-card .load-grid td:nth-child(4) { width: 23%; }
+  .exercise-card .today-set { gap: 2px; }
+  .exercise-card .history-main { font-size: 13px; }
+  .exercise-card .table-actions-row { gap: 4px; flex-wrap: wrap; }
+  .exercise-card .set-row-controls { gap: 4px; }
+  .exercise-card .set-row-controls button { padding-inline: 6px; }
+}
