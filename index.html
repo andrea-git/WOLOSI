@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1" />
   <meta name="theme-color" content="#111827" />
   <title>Workout Logbook</title>
-  <link rel="stylesheet" href="./styles.css?v=8.0-inpage-camera" />
+  <link rel="stylesheet" href="./styles.css?v=8.1-card-refresh" />
 </head>
 <body>
   <main class="app">
@@ -44,10 +44,12 @@
 
   <template id="exerciseTemplate">
     <article class="exercise-card">
+      <header class="exercise-title-block">
+        <h2 class="exercise-name"></h2>
+        <div class="exercise-meta"></div>
+      </header>
       <div class="exercise-head-row">
         <div class="exercise-head">
-          <h2 class="exercise-name"></h2>
-          <div class="exercise-meta"></div>
           <div class="exercise-machine-block">
             <label class="machine-field">Macchina
               <input class="machine-input" type="text" placeholder="es. Precor nera" autocomplete="off">
@@ -66,10 +68,7 @@
           <div class="exercise-static-note"></div>
         </div>
         <div class="exercise-side">
-          <div class="exercise-actions">
-            <button type="button" class="copy-last-btn" title="Copia ultimo workout">Copia ultimo</button>
-            <button type="button" class="clear-today-btn" title="Pulisci i campi di oggi">Pulisci</button>
-          </div>
+
           <div class="machine-photo-area">
             <div class="machine-photo-box">
               <button type="button" class="machine-photo-open" title="Apri foto macchina" hidden>
@@ -78,12 +77,19 @@
               <button type="button" class="machine-photo-add">+ Foto</button>
             </div>
             <div class="machine-photo-controls">
-              <button type="button" class="machine-photo-change" hidden>Cambia foto</button>
-              <button type="button" class="machine-photo-remove" hidden>Rimuovi foto</button>
+              <button type="button" class="machine-photo-change" aria-label="Cambia foto" title="Cambia foto" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="3"/></svg></button>
+              <button type="button" class="machine-photo-remove" aria-label="Rimuovi foto" title="Rimuovi foto" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 14H7L6 7m4 4v6m4-6v6"/></svg></button>
             </div>
             <input class="machine-photo-file" type="file" accept="image/*" hidden>
           </div>
         </div>
+      </div>
+      <div class="exercise-recording-head">
+        <span class="exercise-section-label">Registrazione</span>
+          <div class="exercise-actions">
+            <button type="button" class="copy-last-btn" title="Copia ultimo workout">Copia ultimo</button>
+            <button type="button" class="clear-today-btn" title="Pulisci i campi di oggi">Pulisci</button>
+          </div>
       </div>
       <div class="grid-wrap">
         <table class="load-grid">
@@ -120,7 +126,8 @@
           <button type="button" class="add-set-btn">+ Serie</button>
         </div>
       </div>
-      <textarea class="notes" rows="2" placeholder="Note…"></textarea>
+      <div class="exercise-notes-label">Note allenamento</div>
+      <textarea class="notes" rows="2" placeholder="Aggiungi nota…" aria-label="Note allenamento"></textarea>
     </article>
   </template>
 
