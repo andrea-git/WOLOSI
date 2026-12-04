@@ -69,6 +69,7 @@
     historyLoadMore: document.getElementById('historyLoadMore'),
     workoutStartBtn: document.getElementById('workoutStartBtn'),
     workoutEndBtn: document.getElementById('workoutEndBtn'),
+    workoutPauseBtn: document.getElementById('workoutPauseBtn'),
     workoutTotalDisplay: document.getElementById('workoutTotalDisplay'),
     workoutTotalDisplayTop: document.getElementById('workoutTotalDisplayTop'),
   };
@@ -169,6 +170,7 @@
 
     els.workoutStartBtn.addEventListener('click', startWorkoutTimer);
     els.workoutEndBtn.addEventListener('click', endWorkoutTimer);
+    els.workoutPauseBtn?.addEventListener('click', toggleWorkoutPause);
   }
 
   async function initializeCloudStore() {
@@ -873,8 +875,35 @@
       startedAt: Date.now(),
       endedAt: null,
       durationMs: null,
+      pausedAt: null,
+      pausedMs: 0,
     };
     session.updatedAt = Date.now();
+    upsertSession(session);
+    renderWorkoutTotalTimer(session);
+  }
+
+  function workoutElapsedMs(timer, now = Date.now()) {
+    if (!timer?.startedAt) return 0;
+    if (timer.endedAt && timer.durationMs != null) return Math.max(0, Number(timer.durationMs));
+    const stop = Number(timer.endedAt || timer.pausedAt || now);
+    return Math.max(0, stop - Number(timer.startedAt) - Math.max(0, Number(timer.pausedMs || 0)));
+  }
+
+  function toggleWorkoutPause() {
+    const day = state.plan?.days.find(d => d.id === state.activeDayId);
+    if (!day) return;
+    const session = getOrCreateSession(day);
+    const timer = session.workoutTimer;
+    if (!timer?.startedAt || timer.endedAt) return;
+    const now = Date.now();
+    if (timer.pausedAt) {
+      timer.pausedMs = Math.max(0, Number(timer.pausedMs || 0)) + Math.max(0, now - Number(timer.pausedAt));
+      timer.pausedAt = null;
+    } else {
+      timer.pausedAt = now;
+    }
+    session.updatedAt = now;
     upsertSession(session);
     renderWorkoutTotalTimer(session);
   }
@@ -892,7 +921,9 @@
     session.workoutTimer = {
       ...timer,
       endedAt,
-      durationMs: Math.max(0, endedAt - Number(timer.startedAt)),
+      durationMs: workoutElapsedMs(timer, endedAt),
+      pausedMs: Math.max(0, Number(timer.pausedMs || 0)) + (timer.pausedAt ? Math.max(0, endedAt - Number(timer.pausedAt)) : 0),
+      pausedAt: null,
     };
     session.updatedAt = Date.now();
     upsertSession(session);
@@ -911,11 +942,10 @@
       const endedAt = Number(timer?.endedAt || 0);
       const running = startedAt > 0 && endedAt === 0;
 
-      let elapsedMs = 0;
-      if (startedAt > 0) {
-        elapsedMs = endedAt > 0
-          ? Number(timer.durationMs ?? Math.max(0, endedAt - startedAt))
-          : Math.max(0, Date.now() - startedAt);
+      const elapsedMs = workoutElapsedMs(timer);
+      if (els.workoutPauseBtn) {
+        els.workoutPauseBtn.disabled = !running;
+        els.workoutPauseBtn.textContent = running && timer.pausedAt ? 'RIPRENDI' : 'PAUSA';
       }
 
       const formatted = formatWorkoutTotalTime(elapsedMs);
@@ -928,7 +958,7 @@
     update();
 
     const timer = session?.workoutTimer || null;
-    if (timer?.startedAt && !timer?.endedAt) {
+    if (timer?.startedAt && !timer?.endedAt && !timer?.pausedAt) {
       state.totalTimerIntervalId = window.setInterval(update, 500);
     }
   }
