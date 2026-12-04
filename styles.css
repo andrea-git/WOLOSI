@@ -1392,3 +1392,73 @@ textarea {
   .exercise-card .set-row-controls { gap: 4px; }
   .exercise-card .set-row-controls button { padding-inline: 6px; }
 }
+
+
+/* v8.2 — independent, persistent dark presentation */
+#themeToggle { display: grid; place-items: center; flex-shrink: 0; }
+#themeToggle svg { width: 19px; height: 19px; }
+#themeToggle [hidden] { display: none !important; }
+@media (max-width: 430px) {
+  .topbar { gap: 6px; }
+  .sync-wrap { gap: 5px; }
+  .actions { gap: 4px; }
+  .actions .icon-btn { width: 33px; height: 36px; }
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --dark-bg: #0e1420;
+  --dark-card: #172131;
+  --dark-field: #101927;
+  --dark-control: #202d40;
+  --dark-line: #35445a;
+  --dark-text: #f1f5f9;
+  --dark-muted: #a8b8cd;
+  --dark-accent: #8cbcff;
+  background: var(--dark-bg);
+  color: var(--dark-text);
+}
+html[data-theme="dark"] body,
+html[data-theme="dark"] .tabs { background: var(--dark-bg); color: var(--dark-text); }
+html[data-theme="dark"] :is(.exercise-card, #exerciseList .exercise-card:not(.day-summary), .id-modal, .history-modal, .camera-modal, dialog) {
+  background: var(--dark-card) !important; color: var(--dark-text) !important; border-color: var(--dark-line) !important;
+  box-shadow: 0 2px 8px #0003 !important;
+}
+html[data-theme="dark"] :is(.subtitle,.date-row,.sync-status,.exercise-meta,.exercise-id-label,.exercise-id-value,.machine-field,.exercise-section-label,.exercise-notes-label,.today-set label > span,.history-rir,.id-modal-field,.camera-status,.history-modal-meta,.history-empty,.empty,.exercise-machine-row label) {
+  color: var(--dark-muted) !important;
+}
+html[data-theme="dark"] :is(.exercise-name,.history-main,.history-value,.stopwatch-display,.workout-total-display,.load-grid td) { color: var(--dark-text) !important; }
+html[data-theme="dark"] .sync-status[data-mode="ok"] { color: #86efac !important; }
+html[data-theme="dark"] .sync-status[data-mode="working"] { color: #fcd34d !important; }
+html[data-theme="dark"] .sync-status[data-mode="error"] { color: #fca5a5 !important; }
+html[data-theme="dark"] .exercise-static-note { color: #fbbf24; }
+html[data-theme="dark"] :is(input,textarea,select,.exercise-card .today-set input,.exercise-card .machine-input,.exercise-card .notes) {
+  background: var(--dark-field) !important; color: var(--dark-text) !important; border-color: var(--dark-line) !important;
+}
+html[data-theme="dark"] :is(input,textarea)::placeholder { color: #8293ac; opacity: 1; }
+html[data-theme="dark"] :is(input,textarea,button):focus-visible { outline: 2px solid var(--dark-accent); outline-offset: 2px; }
+html[data-theme="dark"] :is(.icon-btn,.tabs button,.copy-last-btn,.edit-id-btn,.edit-name-btn,.machine-photo-add,.machine-photo-change,.modal-close,.modal-secondary,.history-load-more,.history-open-btn,.stopwatch button,.remove-set-btn,.variant-carousel button,dialog button) {
+  background: var(--dark-control) !important; color: var(--dark-text) !important; border-color: var(--dark-line) !important;
+}
+html[data-theme="dark"] :is(.tabs button.active,.add-set-btn,.modal-primary) {
+  background: #315d96 !important; color: #fff !important; border-color: #6289bd !important;
+}
+html[data-theme="dark"] :is(.clear-today-btn,.clear-set-btn,.machine-photo-controls .machine-photo-remove) { background: #38212c !important; color: #fda4af !important; border-color: #804052 !important; }
+html[data-theme="dark"] :is(.exercise-recording-head,.table-actions-row,.load-grid th,.load-grid td,.extended-history-table th,.extended-history-table td,.history-modal-head,.history-modal-footer,.day-summary td,.day-summary th) { border-color: var(--dark-line) !important; }
+html[data-theme="dark"] :is(.load-grid th,.extended-history-table th,.extended-history-table td:first-child) { background: var(--dark-control) !important; color: var(--dark-muted) !important; }
+html[data-theme="dark"] .exercise-id-display { background: transparent; border-color: var(--dark-line); }
+html[data-theme="dark"] :is(.machine-photo-box,.machine-photo-open) { background: var(--dark-field); border-color: var(--dark-line); }
+html[data-theme="dark"] .previous-exercise-note { background: var(--dark-control) !important; color: var(--dark-muted) !important; border-color: var(--dark-line) !important; }
+html[data-theme="dark"] .previous-exercise-note strong { color: var(--dark-text); }
+html[data-theme="dark"] :is(.variant-carousel span,.day-summary table,.day-summary > div) { color: var(--dark-muted) !important; }
+html[data-theme="dark"] .id-modal-warning { background: #3b2b1d; color: #fcd39a; }
+html[data-theme="dark"] .performance-trigger:not(.performance-up):not(.performance-equal):not(.performance-down) { color: var(--dark-muted); background: var(--dark-control); border-color: var(--dark-line) !important; }
+html[data-theme="dark"] .performance-up { color: #86efac; background: #183728; }
+html[data-theme="dark"] .performance-equal { color: #fcd34d; background: #3b2e19; }
+html[data-theme="dark"] .performance-down { color: #fda4af; background: #3b2029; }
+html[data-theme="dark"] dialog::backdrop { background: #000a; }
+/* Date picker currently renders its state colors inline. */
+html[data-theme="dark"] dialog button[style*="background: rgb(17, 24, 39)"]:not(:disabled) { background: #315d96 !important; color: #fff !important; border-color: #8cbcff !important; }
+html[data-theme="dark"] dialog button[style*="background: rgb(224, 242, 254)"]:not(:disabled) { background: #203d56 !important; color: #b9ddff !important; border-color: #5282a7 !important; }
+html[data-theme="dark"] dialog button:disabled { opacity: .35; }
+
+html[data-theme="dark"] #dateInput { background:var(--dark-control) !important; color:var(--dark-text) !important; border-color:var(--dark-line) !important; }
