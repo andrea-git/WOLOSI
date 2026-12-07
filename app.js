@@ -98,7 +98,41 @@
     }
   }
 
+  function buildShareText(day, session) {
+    const lines = ['*' + day.id + ' — ' + day.name + '*', ''];
+    let total = 0;
+    let optional = 0;
+    day.exercises.forEach((exercise, index) => {
+      const variant = selectedVariant(day, exercise, session);
+      const name = String(variant.override.name || exercise.name || '').trim() || exercise.name;
+      const count = normalizeExerciseLog(session?.exercises?.[variant.id], exercise.sets).setCount;
+      lines.push((index + 1) + '. ' + name + ' — ' + count + ' × ' + exercise.reps
+        + (exercise.failure ? ' ' + exercise.failure : '') + (exercise.optional ? ' (opzionale)' : ''));
+      if (exercise.optional) optional += count;
+      else total += count;
+    });
+    lines.push('', '*Totale: ' + total + ' serie' + (optional ? ' (+ ' + optional + ' opzionali)' : '') + '*');
+    return lines.join('\n');
+  }
+
+  async function shareWorkout() {
+    const day = state.plan?.days?.find(d => d.id === state.activeDayId);
+    if (!day) return;
+    const session = state.store.sessions.find(s => s.dayId === day.id && s.date === state.date);
+    const text = buildShareText(day, session);
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ text });
+        return;
+      } catch (error) {
+        if (error?.name === 'AbortError') return;
+      }
+    }
+    window.location.assign('https://wa.me/?text=' + encodeURIComponent(text));
+  }
+
   function wireGlobalEvents() {
+    document.getElementById('shareWorkoutBtn')?.addEventListener('click', shareWorkout);
     // Native date inputs cannot disable individual historical dates.
     const dateButton = document.createElement('button');
     dateButton.type = 'button';
