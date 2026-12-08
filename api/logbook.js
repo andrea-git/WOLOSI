@@ -21,6 +21,17 @@ export default async function handler(req, res) {
       validateStore(incoming);
 
       const current = await readRemoteStore();
+      if (incoming.manualSync) {
+        const existing = new Map((current?.sessions || []).map(s => [s.id, s]));
+        for (const session of incoming.sessions) {
+          const prior = existing.get(session.id);
+          const expected = incoming.expectedSessionVersions?.[session.id] ?? null;
+          if ((prior?.updatedAt ?? null) !== expected ||
+              (prior && Number(prior.updatedAt || 0) > Number(session.updatedAt || 0))) {
+            return res.status(409).json({ error: 'Conflitto cloud per ' + session.id + ': esporta un backup prima di risolverlo' });
+          }
+        }
+      }
       const merged = mergeStores(current, incoming);
 
       await put(BLOB_PATH, JSON.stringify(merged, null, 2), {
@@ -74,7 +85,7 @@ function validateStore(store) {
 }
 
 function mergeStores(current, incoming) {
-  if (!current) return incoming;
+  if (!current) current = { version: 1, sessions: [], exerciseOverrides: {} };
 
   const byId = new Map();
   for (const session of current.sessions || []) {
@@ -98,21 +109,22 @@ function mergeStores(current, incoming) {
     }),
     exerciseOverrides: mergeExerciseOverrides(
       current.exerciseOverrides || {},
-      incoming.exerciseOverrides || {}
+      incoming.exerciseOverrides || {},
+      incoming.manualSync === true
     ),
   };
 }
 
 
-function mergeExerciseOverrides(current, incoming) {
+function mergeExerciseOverrides(current, incoming, manual = false) {
   const merged = { ...current };
 
   for (const [slotKey, incomingSlot] of Object.entries(incoming || {})) {
     if (!incomingSlot || typeof incomingSlot !== 'object') continue;
-    merged[slotKey] = {
-      ...(current?.[slotKey] || {}),
-      ...incomingSlot,
-    };
+    merged[slotKey] = { ...(current?.[slotKey] || {}), ...incomingSlot };
+    if (manual) for (const [field, value] of Object.entries(incomingSlot)) {
+      if (value === null) delete merged[slotKey][field];
+    }
   }
 
   return merged;
