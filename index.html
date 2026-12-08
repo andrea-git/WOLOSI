@@ -32,7 +32,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="./styles.css?v=8.2-dark-theme" />
+  <link rel="stylesheet" href="./styles.css?v=8.4-manual-sync" />
 </head>
 <body>
   <main class="app">
@@ -53,6 +53,14 @@
     </header>
 
     <nav id="tabs" class="tabs" aria-label="Giorni allenamento"></nav>
+    <div class="manual-sync-row">
+      <span id="daySyncStatus" class="sync-status" role="status">Verifica cloud…</span>
+      <button id="manualSyncBtn" class="manual-sync-btn" type="button" disabled>↥ SINCRONIZZA</button>
+    </div>
+    <div id="syncWarning" class="sync-warning" role="status" hidden>
+      <span id="syncWarningText"></span>
+      <button id="syncWarningBtn" type="button" class="manual-sync-btn">SINCRONIZZA</button>
+    </div>
 
     <div class="date-row">
       <label for="dateInput">Data</label>
@@ -236,6 +244,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=8.3-share" defer></script>
+  <script src="./app.js?v=8.4-manual-sync" defer></script>
 </body>
 </html>
