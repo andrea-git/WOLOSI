@@ -265,7 +265,7 @@
     }
   }
 
-  async function reconcileCloud() {
+  async function reconcileCloud(allowUpload = false) {
     const originalBase = state.syncBase;
     const { data: remote, version } = await fetchRemoteStore();
     const localChanges = syncChanges(state.store, originalBase || remote, !originalBase);
@@ -276,7 +276,7 @@
     saveLocalStore();
 
     const changes = pendingSync();
-    if (!hasPending(changes)) return;
+    if (!allowUpload || !hasPending(changes)) return;
     const sent = copySyncData(state.store);
     const response = await apiFetch({
       method: 'PUT',
@@ -1968,14 +1968,15 @@
       status.textContent = currentPending ? 'Da sincronizzare' : state.cloudError ? 'Cloud non verificato' : state.syncBase?.sessions.some(s => s.dayId === state.activeDayId && s.date === state.date) ? 'Sincronizzato' : 'Nessuna modifica';
       status.dataset.mode = currentPending || state.cloudError ? 'working' : 'ok';
     }
-    const closed = pending.sessions.filter(s => s.date < localDateISO() || s.workoutTimer?.endedAt ||
-      (state.plan?.days?.find(d => d.id === s.dayId)?.exercises || []).length > 0 &&
-      isCompletedForSync(s));
     if (warning && message) {
-      warning.hidden = !closed.length && !state.cloudError;
-      const labels = closed.map(s => s.dayId + ' — ' + s.date.split('-').reverse().join('/'));
-      message.textContent = (labels.length ? 'Allenamenti da sincronizzare: ' + labels.join(', ') : '')
-        + (state.cloudError ? (labels.length ? ' · ' : '') + (state.syncErrorMessage || 'Cloud non disponibile') + '. Dati locali conservati.' : '');
+      warning.hidden = !dirty && !state.cloudError;
+      const labels = pending.sessions.map(s => s.dayId + ' — ' + s.date.split('-').reverse().join('/'));
+      const config = Object.keys(pending.exerciseOverrides).length > 0;
+      const parts = [];
+      if (labels.length) parts.push('Da sincronizzare: ' + labels.join(', '));
+      if (config) parts.push('Configurazioni esercizi modificate');
+      if (state.cloudError) parts.push((state.syncErrorMessage || 'Cloud non disponibile') + '. Dati locali conservati.');
+      message.textContent = parts.join(' · ');
       const retry = document.getElementById('syncWarningBtn');
       if (retry) retry.disabled = !state.syncReady || state.cloudBusy;
     }
@@ -2005,7 +2006,7 @@
     state.cloudBusy = true;
     updateSyncUI();
     try {
-      await reconcileCloud();
+      await reconcileCloud(true);
       state.cloudError = false;
       state.syncErrorMessage = '';
       render();
