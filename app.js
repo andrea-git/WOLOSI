@@ -12,10 +12,10 @@
     referenceDate: localDateISO(),
     referenceDayId: null,
     store: loadLocalStore(),
-    saveTimer: null,
-    cloudTimer: null,
     cloudBusy: false,
-    pendingCloudJson: null,
+    syncReady: false,
+    syncBase: loadSyncBase(),
+    cloudError: false,
     idEditContext: null,
     nameEditContext: null,
     historyContext: null,
@@ -93,6 +93,7 @@
       state.referenceDayId = state.activeDayId;
       render();
       scrollToStartupTarget();
+      updateSyncUI();
     } catch (error) {
       els.exerciseList.innerHTML = `<div class="empty">${escapeHtml(error.message || 'Errore caricamento scheda')}</div>`;
     }
@@ -144,6 +145,8 @@
     updateDateButton();
     dateButton.addEventListener('click', openDatePicker);
 
+    document.getElementById('manualSyncBtn')?.addEventListener('click', syncNow);
+    document.getElementById('syncWarningBtn')?.addEventListener('click', syncNow);
     els.exportBtn.addEventListener('click', exportBackup);
     els.importBtn.addEventListener('click', () => els.importFile.click());
     els.importFile.addEventListener('change', importBackup);
@@ -208,38 +211,32 @@
   }
 
   async function initializeCloudStore() {
-    const local = loadLocalStore();
-
     try {
-      const response = await apiFetch({ method: 'GET', cache: 'no-store' });
-
-      if (response.status === 404) {
-        state.store = local;
-        saveLocalStore();
-
-        if (hasStoreData(local)) {
-          setSyncStatus('Migrazione…', 'working');
-          await pushRemoteNow(local);
-          setSyncStatus('Cloud ✓', 'ok');
-        } else {
-          setSyncStatus('Cloud ✓', 'ok');
-        }
-        return;
-      }
-
-      if (!response.ok) throw new Error(await responseError(response));
-
-      const payload = await response.json();
-      validateStore(payload.data);
-      state.store = payload.data;
-      ensureOverridesStore();
+      const remote = await fetchRemoteStore();
+      // Preserve local edits against the last acknowledged cloud snapshot.
+      const changes = syncChanges(state.store, state.syncBase || remote, !state.syncBase);
+      state.store = applySyncChanges(remote, changes);
+      state.syncBase = remote;
+      state.cloudError = false;
       saveLocalStore();
-      setSyncStatus('Cloud ✓', 'ok');
     } catch (error) {
       console.error(error);
-      state.store = local;
-      setSyncStatus('Solo locale', 'error');
+      state.cloudError = true;
     }
+    state.syncReady = true;
+    updateSyncUI();
+  }
+
+  async function fetchRemoteStore() {
+    const response = await apiFetch({ method: 'GET', cache: 'no-store' });
+    if (response.status === 404) {
+      if (state.syncBase?.sessions.length || Object.keys(state.syncBase?.exerciseOverrides || {}).length) throw new Error('Storico cloud non trovato');
+      return emptyStore();
+    }
+    if (!response.ok) throw new Error(await responseError(response));
+    const payload = await response.json();
+    validateStore(payload.data);
+    return payload.data;
   }
 
   function selectStartupPosition() {
@@ -385,6 +382,7 @@
   function updateDateButton() {
     els.dateInput.textContent = state.date.split('-').reverse().join('/') + ' ▾';
     els.dateInput.setAttribute('aria-label', 'Seleziona data: ' + state.date.split('-').reverse().join('/'));
+    updateSyncUI();
   }
 
   function openDatePicker() {
@@ -620,7 +618,7 @@
           reps: [...prev1.reps],
           rir: [...prev1.rir],
         };
-        target.updatedAt = Date.now();
+        target.updatedAt = Math.max(Date.now(), Number(target.updatedAt || 0) + 1);
         upsertSession(target);
         renderExercises();
       });
@@ -629,7 +627,7 @@
       clearBtn.addEventListener('click', () => {
         const target = getOrCreateSession(day);
         target.exercises[effectiveId] = emptyExerciseLog(exercise.sets);
-        target.updatedAt = Date.now();
+        target.updatedAt = Math.max(Date.now(), Number(target.updatedAt || 0) + 1);
         upsertSession(target);
         renderExercises();
       });
@@ -677,7 +675,7 @@
           liveLog.rir[i] = '';
           liveLog.performanceEvaluation = null;
           liveSession.exercises[effectiveId] = liveLog;
-          liveSession.updatedAt = Date.now();
+          liveSession.updatedAt = Math.max(Date.now(), Number(liveSession.updatedAt || 0) + 1);
           upsertSession(liveSession);
           renderExercises();
         });
@@ -746,7 +744,7 @@
           reps: ensureLength(log.reps, nextCount),
           rir: ensureLength(log.rir, nextCount),
         };
-        target.updatedAt = Date.now();
+        target.updatedAt = Math.max(Date.now(), Number(target.updatedAt || 0) + 1);
         upsertSession(target);
         renderExercises();
       });
@@ -768,7 +766,7 @@
           reps: log.reps.slice(0, nextCount),
           rir: log.rir.slice(0, nextCount),
         };
-        target.updatedAt = Date.now();
+        target.updatedAt = Math.max(Date.now(), Number(target.updatedAt || 0) + 1);
         upsertSession(target);
         renderExercises();
       });
@@ -912,7 +910,7 @@
       pausedAt: null,
       pausedMs: 0,
     };
-    session.updatedAt = Date.now();
+    session.updatedAt = Math.max(Date.now(), Number(session.updatedAt || 0) + 1);
     upsertSession(session);
     renderWorkoutTotalTimer(session);
   }
@@ -959,7 +957,7 @@
       pausedMs: Math.max(0, Number(timer.pausedMs || 0)) + (timer.pausedAt ? Math.max(0, endedAt - Number(timer.pausedAt)) : 0),
       pausedAt: null,
     };
-    session.updatedAt = Date.now();
+    session.updatedAt = Math.max(Date.now(), Number(session.updatedAt || 0) + 1);
     upsertSession(session);
     renderWorkoutTotalTimer(session);
   }
@@ -1103,9 +1101,8 @@
   }
 
   function scheduleSave(session) {
-    session.updatedAt = Date.now();
-    if (state.saveTimer) clearTimeout(state.saveTimer);
-    state.saveTimer = setTimeout(() => upsertSession(session), 300);
+    session.updatedAt = Math.max(Date.now(), Number(session.updatedAt || 0) + 1);
+    upsertSession(session);
   }
 
   function getOrCreateSession(day) {
@@ -1117,7 +1114,7 @@
         date: state.date,
         dayId: day.id,
         exercises: {},
-        updatedAt: Date.now(),
+        updatedAt: 0,
       };
       state.store.sessions.push(session);
     }
@@ -1250,7 +1247,7 @@
 
   function selectSlotVariant(session, base, variant) {
     session.variantSelections = { ...(session.variantSelections || {}), [base]: variant.key };
-    session.updatedAt = Date.now();
+    session.updatedAt = Math.max(Date.now(), Number(session.updatedAt || 0) + 1);
     upsertSession(session);
     renderExercises();
   }
@@ -1811,64 +1808,180 @@
       const parsed = JSON.parse(raw);
       validateStore(parsed);
       if (!parsed.exerciseOverrides || typeof parsed.exerciseOverrides !== 'object') parsed.exerciseOverrides = {};
+      delete parsed.localSyncBase;
       return parsed;
     } catch {
       return emptyStore();
     }
   }
 
+  // One localStorage record keeps the data and its last cloud acknowledgement atomic.
+  function loadSyncBase() {
+    try {
+      const base = JSON.parse(localStorage.getItem(STORE_KEY) || '{}').localSyncBase;
+      if (!base) return null;
+      validateStore(base);
+      return base;
+    } catch { return null; }
+  }
+
   function saveLocalStore() {
-    localStorage.setItem(STORE_KEY, JSON.stringify(state.store));
+    localStorage.setItem(STORE_KEY, JSON.stringify({ ...state.store, localSyncBase: state.syncBase }));
+  }
+
+  function copySyncData(value) {
+    return JSON.parse(JSON.stringify(value));
+  }
+
+  function sameValue(a, b) {
+    if (a === b) return true;
+    if (a == null || b == null || typeof a !== 'object' || typeof b !== 'object') return false;
+    const ak = Object.keys(a), bk = Object.keys(b);
+    return ak.length === bk.length && ak.every(k => Object.prototype.hasOwnProperty.call(b, k) && sameValue(a[k], b[k]));
+  }
+
+  function syncChanges(local, base, legacy = false) {
+    const byId = new Map((base?.sessions || []).map(s => [s.id, s]));
+    const sessions = (local.sessions || []).filter(s => {
+      const previous = byId.get(s.id);
+      if (!previous) return Number(s.updatedAt || 0) > 0 && (!legacy || hasAnyData(s) || s.workoutTimer || s.variantSelections);
+      // Rendering can normalize blank fields; only actual edits change updatedAt.
+      return legacy ? Number(s.updatedAt || 0) > Number(previous.updatedAt || 0) : Number(s.updatedAt || 0) !== Number(previous.updatedAt || 0);
+    });
+    const exerciseOverrides = {};
+    const before = base?.exerciseOverrides || {};
+    const after = local.exerciseOverrides || {};
+    for (const key of new Set([...Object.keys(after), ...(!legacy ? Object.keys(before) : [])])) {
+      const slot = after[key] || {};
+      const old = before[key] || {};
+      const patch = {};
+      for (const field of Object.keys(slot || {})) {
+        if (!sameValue(slot[field], old[field])) patch[field] = slot[field];
+      }
+      // A removed property is encoded explicitly, rather than silently restored.
+      for (const field of legacy ? [] : Object.keys(old)) {
+        if (!Object.prototype.hasOwnProperty.call(slot, field)) patch[field] = null;
+      }
+      if (Object.keys(patch).length) exerciseOverrides[key] = patch;
+    }
+    return { version: 1, sessions, exerciseOverrides };
+  }
+
+  function applySyncChanges(base, changes) {
+    const result = copySyncData(base);
+    const byId = new Map(result.sessions.map(s => [s.id, s]));
+    for (const s of changes.sessions) {
+      byId.set(s.id, s);
+    }
+    result.sessions = [...byId.values()];
+    result.exerciseOverrides ||= {};
+    for (const [key, patch] of Object.entries(changes.exerciseOverrides)) {
+      const slot = { ...(result.exerciseOverrides[key] || {}) };
+      for (const [field, value] of Object.entries(patch)) {
+        if (value === null) delete slot[field];
+        else slot[field] = value;
+      }
+      result.exerciseOverrides[key] = slot;
+    }
+    return result;
+  }
+
+  function pendingSync() {
+    return syncChanges(state.store, state.syncBase);
+  }
+
+  function hasPending(changes) {
+    return changes.sessions.length > 0 || Object.keys(changes.exerciseOverrides).length > 0;
+  }
+
+  function updateSyncUI() {
+    const pending = pendingSync();
+    const dirty = hasPending(pending);
+    const button = document.getElementById('manualSyncBtn');
+    const warning = document.getElementById('syncWarning');
+    const message = document.getElementById('syncWarningText');
+    const status = document.getElementById('daySyncStatus');
+    const currentPending = pending.sessions.some(s => s.dayId === state.activeDayId && s.date === state.date)
+      || Object.keys(pending.exerciseOverrides).some(k => k.startsWith(state.activeDayId + ':'));
+    if (button) button.disabled = !state.syncReady || state.cloudBusy || (!dirty && !state.cloudError);
+    if (status) {
+      status.textContent = currentPending ? 'Da sincronizzare' : state.cloudError ? 'Cloud non verificato' : state.syncBase?.sessions.some(s => s.dayId === state.activeDayId && s.date === state.date) ? 'Sincronizzato' : 'Nessuna modifica';
+      status.dataset.mode = currentPending || state.cloudError ? 'working' : 'ok';
+    }
+    const closed = pending.sessions.filter(s => s.date < localDateISO() || s.workoutTimer?.endedAt ||
+      (state.plan?.days?.find(d => d.id === s.dayId)?.exercises || []).length > 0 &&
+      isCompletedForSync(s));
+    if (warning && message) {
+      warning.hidden = !closed.length && !state.cloudError;
+      const labels = closed.map(s => s.dayId + ' — ' + s.date.split('-').reverse().join('/'));
+      message.textContent = (labels.length ? 'Allenamenti da sincronizzare: ' + labels.join(', ') : '')
+        + (state.cloudError ? (labels.length ? ' · ' : '') + 'Cloud non disponibile. Dati locali conservati.' : '');
+      const retry = document.getElementById('syncWarningBtn');
+      if (retry) retry.disabled = !state.syncReady || state.cloudBusy;
+    }
+    if (state.cloudBusy) setSyncStatus('Sync…', 'working');
+    else if (state.cloudError) setSyncStatus('Solo locale', 'error');
+    else setSyncStatus(dirty ? 'Da sync' : 'Cloud ✓', dirty ? 'working' : 'ok');
+  }
+
+  function isCompletedForSync(session) {
+    const day = state.plan?.days?.find(d => d.id === session.dayId);
+    if (!day) return false;
+    return day.exercises.filter(e => !e.optional).every(e => {
+      const v = selectedVariant(day, e, session);
+      const log = normalizeExerciseLog(session.exercises?.[v.id], e.sets);
+      return log.loads.every((kg, i) => String(kg ?? '').trim() !== '' && String(log.reps[i] ?? '').trim() !== '');
+    });
   }
 
   function saveStore() {
-    saveLocalStore();
-    state.pendingCloudJson = JSON.stringify(state.store);
-    if (state.cloudTimer) clearTimeout(state.cloudTimer);
-    state.cloudTimer = setTimeout(flushCloudQueue, 250);
+    try { saveLocalStore(); }
+    catch (error) { console.error(error); alert('Salvataggio locale non riuscito: esporta subito il backup JSON.'); }
+    updateSyncUI();
   }
 
-  async function flushCloudQueue() {
-    if (state.cloudBusy || !state.pendingCloudJson) return;
+  async function syncNow() {
+    if (!state.syncReady || state.cloudBusy) return;
     state.cloudBusy = true;
-
+    updateSyncUI();
     try {
-      while (state.pendingCloudJson) {
-        const payload = state.pendingCloudJson;
-        state.pendingCloudJson = null;
-        setSyncStatus('Salvataggio…', 'working');
-
+      if (!state.syncBase) {
+        const remote = await fetchRemoteStore();
+        state.store = applySyncChanges(remote, syncChanges(state.store, remote, true));
+        state.syncBase = remote;
+        saveLocalStore();
+      }
+      const changes = pendingSync();
+      if (hasPending(changes)) {
+        const sent = copySyncData(state.store);
         const response = await apiFetch({
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: payload,
+          body: JSON.stringify({ ...changes, manualSync: true, expectedSessionVersions: Object.fromEntries(changes.sessions.map(s => [s.id, state.syncBase.sessions.find(b => b.id === s.id)?.updatedAt ?? null])) }),
         });
-
         if (!response.ok) throw new Error(await responseError(response));
+        const payload = await response.json();
+        validateStore(payload.data);
+        // Keep edits made while the network request was in flight.
+        const concurrent = syncChanges(state.store, sent);
+        state.store = applySyncChanges(payload.data, concurrent);
+        state.syncBase = payload.data;
+      } else {
+        const remote = await fetchRemoteStore();
+        state.store = applySyncChanges(remote, pendingSync());
+        state.syncBase = remote;
       }
-      setSyncStatus('Cloud ✓', 'ok');
+      state.cloudError = false;
+      saveLocalStore();
+      render();
     } catch (error) {
       console.error(error);
-      setSyncStatus('Sync fallita', 'error');
+      state.cloudError = true;
+      saveLocalStore();
+      alert('Sincronizzazione non riuscita: ' + (error.message || 'errore cloud') + '. I dati restano sul dispositivo.');
     } finally {
       state.cloudBusy = false;
-      if (state.pendingCloudJson) flushCloudQueue();
-    }
-  }
-
-  async function pushRemoteNow(store) {
-    const response = await apiFetch({
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(store),
-    });
-    if (!response.ok) throw new Error(await responseError(response));
-    const payload = await response.json();
-    if (payload?.data) {
-      validateStore(payload.data);
-      state.store = payload.data;
-      ensureOverridesStore();
-      saveLocalStore();
+      updateSyncUI();
     }
   }
 
@@ -1926,12 +2039,10 @@
     try {
       const parsed = JSON.parse(await file.text());
       validateStore(parsed);
-      state.store = parsed;
+      delete parsed.localSyncBase;
+      state.store = applySyncChanges(state.store, syncChanges(parsed, state.store, true));
       ensureOverridesStore();
-      saveLocalStore();
-      setSyncStatus('Import…', 'working');
-      await pushRemoteNow(parsed);
-      setSyncStatus('Cloud ✓', 'ok');
+      saveStore();
       renderExercises();
     } catch (error) {
       console.error(error);
@@ -1967,7 +2078,7 @@
       evaluatedAt: Date.now(),
     };
 
-    session.updatedAt = Date.now();
+    session.updatedAt = Math.max(Date.now(), Number(session.updatedAt || 0) + 1);
     saveStore();
     return true;
   }
