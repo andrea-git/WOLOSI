@@ -1965,11 +1965,13 @@
       || Object.keys(pending.exerciseOverrides).some(k => k.startsWith(state.activeDayId + ':'));
     if (button) button.disabled = !state.syncReady || state.cloudBusy || (!dirty && !state.cloudError);
     if (status) {
+      status.hidden = dirty || state.cloudError;
       status.textContent = currentPending ? 'Da sincronizzare' : state.cloudError ? 'Cloud non verificato' : state.syncBase?.sessions.some(s => s.dayId === state.activeDayId && s.date === state.date) ? 'Sincronizzato' : 'Nessuna modifica';
       status.dataset.mode = currentPending || state.cloudError ? 'working' : 'ok';
     }
     if (warning && message) {
       warning.hidden = !dirty && !state.cloudError;
+      warning.dataset.mode = state.cloudError ? 'error' : 'working';
       const labels = pending.sessions.map(s => s.dayId + ' — ' + s.date.split('-').reverse().join('/'));
       const config = Object.keys(pending.exerciseOverrides).length > 0;
       const parts = [];
