@@ -147,7 +147,7 @@
     dateButton.addEventListener('click', openDatePicker);
 
     document.getElementById('manualSyncBtn')?.addEventListener('click', syncNow);
-    document.getElementById('syncWarningBtn')?.addEventListener('click', syncNow);
+    document.getElementById('discardSyncBtn')?.addEventListener('click', discardLocalChanges);
     els.exportBtn.addEventListener('click', exportBackup);
     els.importBtn.addEventListener('click', () => els.importFile.click());
     els.importFile.addEventListener('change', importBackup);
@@ -228,11 +228,12 @@
     }
   }
 
-  async function fetchRemoteStore() {
+  async function fetchRemoteStore(forceDownload = false) {
     const headers = {};
-    if (state.syncBase && state.syncVersion) headers['X-Logbook-Version'] = state.syncVersion;
+    if (!forceDownload && state.syncBase && state.syncVersion) headers['X-Logbook-Version'] = state.syncVersion;
     const response = await apiFetch({ method: 'GET', cache: 'no-store', headers });
     if (response.status === 404) {
+      if (forceDownload) throw new Error('Storico cloud non trovato');
       if (state.syncBase?.sessions.length || Object.keys(state.syncBase?.exerciseOverrides || {}).length) throw new Error('Storico cloud non trovato');
       return { data: emptyStore(), version: null };
     }
@@ -1964,6 +1965,8 @@
     const currentPending = pending.sessions.some(s => s.dayId === state.activeDayId && s.date === state.date)
       || Object.keys(pending.exerciseOverrides).some(k => k.startsWith(state.activeDayId + ':'));
     if (button) button.disabled = !state.syncReady || state.cloudBusy || (!dirty && !state.cloudError);
+    const discard = document.getElementById('discardSyncBtn');
+    if (discard) discard.disabled = !state.syncReady || state.cloudBusy || !dirty;
     if (status) {
       status.hidden = dirty || state.cloudError;
       status.textContent = currentPending ? 'Da sincronizzare' : state.cloudError ? 'Cloud non verificato' : state.syncBase?.sessions.some(s => s.dayId === state.activeDayId && s.date === state.date) ? 'Sincronizzato' : 'Nessuna modifica';
@@ -1975,10 +1978,10 @@
       const labels = pending.sessions.map(s => s.dayId + ' — ' + s.date.split('-').reverse().join('/'));
       const config = Object.keys(pending.exerciseOverrides).length > 0;
       const parts = [];
-      if (labels.length) parts.push('Da sincronizzare: ' + labels.join(', '));
+      if (labels.length) parts.push('Da sincronizzare:', ...labels);
       if (config) parts.push('Configurazioni esercizi modificate');
       if (state.cloudError) parts.push((state.syncErrorMessage || 'Cloud non disponibile') + '. Dati locali conservati.');
-      message.textContent = parts.join(' · ');
+      message.textContent = parts.join('\n');
       const retry = document.getElementById('syncWarningBtn');
       if (retry) retry.disabled = !state.syncReady || state.cloudBusy;
     }
@@ -2001,6 +2004,38 @@
     try { saveLocalStore(); }
     catch (error) { console.error(error); alert('Salvataggio locale non riuscito: esporta subito il backup JSON.'); }
     updateSyncUI();
+  }
+
+  async function discardLocalChanges() {
+    if (!state.syncReady || state.cloudBusy || !hasPending(pendingSync())) return;
+    if (!window.confirm('Scartare TUTTE le modifiche locali non sincronizzate e ripristinare lo storico dal cloud? Le modifiche locali verranno perse.')) return;
+    const before = copySyncData(state.store);
+    state.cloudBusy = true;
+    updateSyncUI();
+    try {
+      const { data: remote, version } = await fetchRemoteStore(true);
+      // Do not discard edits made after the confirmation while downloading.
+      if (!sameValue(before, state.store)) throw new Error('Dati locali modificati durante il download. Ripeti DISCARD.');
+      const restored = copySyncData(remote);
+      // Commit to persistent storage before replacing the in-memory data.
+      localStorage.setItem(STORE_KEY, JSON.stringify({ ...restored, localSyncBase: remote, localSyncVersion: version }));
+      state.store = restored;
+      state.syncBase = remote;
+      state.syncVersion = version;
+      state.cloudError = false;
+      state.syncErrorMessage = '';
+      selectStartupPosition();
+      state.referenceDate = state.date;
+      state.referenceDayId = state.activeDayId;
+      render();
+      scrollToStartupTarget();
+    } catch (error) {
+      console.error(error);
+      alert('Ripristino non riuscito: ' + (error.message || 'errore cloud') + '.');
+    } finally {
+      state.cloudBusy = false;
+      updateSyncUI();
+    }
   }
 
   async function syncNow() {
