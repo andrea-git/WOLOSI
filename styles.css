@@ -1462,3 +1462,14 @@ html[data-theme="dark"] dialog button[style*="background: rgb(224, 242, 254)"]:n
 html[data-theme="dark"] dialog button:disabled { opacity: .35; }
 
 html[data-theme="dark"] #dateInput { background:var(--dark-control) !important; color:var(--dark-text) !important; border-color:var(--dark-line) !important; }
+
+/* Manual cloud sync — local edits remain available offline. */
+.manual-sync-row { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:4px 0 9px; }
+.manual-sync-btn { background:#17683a; color:#fff; border:1px solid #17683a; border-radius:8px; padding:8px 12px; font-size:12px; font-weight:800; min-height:36px; }
+.manual-sync-btn:disabled { opacity:.45; cursor:default; }
+.sync-warning { display:flex; align-items:center; justify-content:space-between; gap:9px; padding:9px; margin:0 0 8px; border:1px solid #d97706; border-radius:9px; background:#fff7ed; color:#92400e; font-size:12px; font-weight:650; }
+.sync-warning[hidden] { display:none !important; }
+.sync-warning .manual-sync-btn { flex-shrink:0; }
+html[data-theme="dark"] .sync-warning { background:#362b1c; color:#fcd34d; border-color:#92621f; }
+html[data-theme="dark"] #daySyncStatus[data-mode="ok"] { color:#86efac !important; }
+html[data-theme="dark"] #daySyncStatus[data-mode="working"] { color:#fcd34d !important; }
