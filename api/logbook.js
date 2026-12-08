@@ -1,4 +1,4 @@
-import { get, put } from '@vercel/blob';
+import { get, put, BlobPreconditionFailedError } from '@vercel/blob';
 
 const BLOB_PATH = 'workout-logbook/logbook.json';
 
@@ -11,16 +11,19 @@ export default async function handler(req, res) {
 
   try {
     if (req.method === 'GET') {
-      const data = await readRemoteStore();
-      if (!data) return res.status(404).json({ exists: false });
-      return res.status(200).json({ exists: true, data });
+      const remote = await readRemoteStore(req.headers['x-logbook-version']);
+      if (!remote) return res.status(404).json({ exists: false });
+      if (remote.unchanged) return res.status(200).json({ exists: true, unchanged: true });
+      return res.status(200).json({ exists: true, data: remote.data, version: remote.version });
     }
 
     if (req.method === 'PUT') {
       const incoming = normalizeRequestBody(req.body);
       validateStore(incoming);
 
-      const current = await readRemoteStore();
+      const remote = await readRemoteStore();
+      const current = remote?.data || null;
+      if (incoming.expectedVersion && incoming.expectedVersion !== remote?.version) return res.status(409).json({ error: 'Il cloud è cambiato durante la sincronizzazione. Riprova.' });
       if (incoming.manualSync) {
         const existing = new Map((current?.sessions || []).map(s => [s.id, s]));
         for (const session of incoming.sessions) {
@@ -34,19 +37,21 @@ export default async function handler(req, res) {
       }
       const merged = mergeStores(current, incoming);
 
-      await put(BLOB_PATH, JSON.stringify(merged, null, 2), {
+      const saved = await put(BLOB_PATH, JSON.stringify(merged, null, 2), {
         access: 'private',
-        allowOverwrite: true,
+        allowOverwrite: !!remote,
+        ...(remote?.version ? { ifMatch: remote.version } : {}),
         contentType: 'application/json',
         cacheControlMaxAge: 60,
       });
 
-      return res.status(200).json({ ok: true, data: merged });
+      return res.status(200).json({ ok: true, data: merged, version: saved.etag });
     }
 
     res.setHeader('Allow', 'GET, PUT');
     return res.status(405).json({ error: 'Metodo non consentito' });
   } catch (error) {
+    if (error instanceof BlobPreconditionFailedError) return res.status(409).json({ error: 'Il cloud è cambiato durante la sincronizzazione. Riprova.' });
     console.error(error);
     return res.status(500).json({ error: error?.message || 'Errore storage' });
   }
@@ -59,18 +64,21 @@ function isAuthorized(req) {
   return typeof provided === 'string' && provided === expected;
 }
 
-async function readRemoteStore() {
+async function readRemoteStore(version) {
   const result = await get(BLOB_PATH, {
     access: 'private',
     useCache: false,
+    ...(typeof version === 'string' && version ? { ifNoneMatch: version } : {}),
   });
 
-  if (!result || result.statusCode !== 200 || !result.stream) return null;
+  if (result?.statusCode === 304) return { unchanged: true };
+  if (!result) return null;
+  if (result.statusCode !== 200 || !result.stream) throw new Error('Lettura Blob non riuscita');
   const text = await new Response(result.stream).text();
   if (!text.trim()) return null;
   const parsed = JSON.parse(text);
   validateStore(parsed);
-  return parsed;
+  return { data: parsed, version: result.blob.etag };
 }
 
 function normalizeRequestBody(body) {
