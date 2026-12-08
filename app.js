@@ -15,6 +15,7 @@
     cloudBusy: false,
     syncReady: false,
     syncBase: loadSyncBase(),
+    syncVersion: loadSyncVersion(),
     cloudError: false,
     idEditContext: null,
     nameEditContext: null,
@@ -211,32 +212,86 @@
   }
 
   async function initializeCloudStore() {
+    state.cloudBusy = true;
+    updateSyncUI();
     try {
-      const remote = await fetchRemoteStore();
-      // Preserve local edits against the last acknowledged cloud snapshot.
-      const changes = syncChanges(state.store, state.syncBase || remote, !state.syncBase);
-      state.store = applySyncChanges(remote, changes);
-      state.syncBase = remote;
+      await reconcileCloud();
       state.cloudError = false;
-      saveLocalStore();
     } catch (error) {
       console.error(error);
       state.cloudError = true;
+      state.syncErrorMessage = error.message || 'Cloud non disponibile';
+    } finally {
+      state.cloudBusy = false;
+      state.syncReady = true;
+      updateSyncUI();
     }
-    state.syncReady = true;
-    updateSyncUI();
   }
 
   async function fetchRemoteStore() {
-    const response = await apiFetch({ method: 'GET', cache: 'no-store' });
+    const headers = {};
+    if (state.syncBase && state.syncVersion) headers['X-Logbook-Version'] = state.syncVersion;
+    const response = await apiFetch({ method: 'GET', cache: 'no-store', headers });
     if (response.status === 404) {
       if (state.syncBase?.sessions.length || Object.keys(state.syncBase?.exerciseOverrides || {}).length) throw new Error('Storico cloud non trovato');
-      return emptyStore();
+      return { data: emptyStore(), version: null };
     }
     if (!response.ok) throw new Error(await responseError(response));
     const payload = await response.json();
+    if (payload.unchanged && state.syncBase) return { data: state.syncBase, version: state.syncVersion };
     validateStore(payload.data);
-    return payload.data;
+    return { data: payload.data, version: payload.version || null };
+  }
+
+  function checkSyncConflicts(base, remote, changes) {
+    if (!base) return;
+    const old = new Map(base.sessions.map(s => [s.id, s]));
+    const now = new Map(remote.sessions.map(s => [s.id, s]));
+    for (const local of changes.sessions) {
+      const prior = old.get(local.id), current = now.get(local.id);
+      if (!sameValue(prior, current) && !sameValue(local, current)) {
+        throw new Error('Conflitto per ' + local.dayId + ' del ' + local.date.split('-').reverse().join('/') + ': versione locale e cloud modificate');
+      }
+    }
+    for (const [key, patch] of Object.entries(changes.exerciseOverrides)) {
+      for (const [field, value] of Object.entries(patch)) {
+        const previous = base.exerciseOverrides?.[key]?.[field];
+        const current = remote.exerciseOverrides?.[key]?.[field];
+        const desired = value === null ? undefined : value;
+        if (!sameValue(previous, current) && !sameValue(desired, current)) {
+          throw new Error('Conflitto configurazione esercizio: ' + key);
+        }
+      }
+    }
+  }
+
+  async function reconcileCloud() {
+    const originalBase = state.syncBase;
+    const { data: remote, version } = await fetchRemoteStore();
+    const localChanges = syncChanges(state.store, originalBase || remote, !originalBase);
+    checkSyncConflicts(originalBase, remote, localChanges);
+    state.store = applySyncChanges(remote, localChanges);
+    state.syncBase = remote;
+    state.syncVersion = version;
+    saveLocalStore();
+
+    const changes = pendingSync();
+    if (!hasPending(changes)) return;
+    const sent = copySyncData(state.store);
+    const response = await apiFetch({
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...changes, manualSync: true, expectedVersion: state.syncVersion,
+        expectedSessionVersions: Object.fromEntries(changes.sessions.map(s => [s.id, state.syncBase.sessions.find(b => b.id === s.id)?.updatedAt ?? null])) }),
+    });
+    if (!response.ok) throw new Error(await responseError(response));
+    const payload = await response.json();
+    validateStore(payload.data);
+    const concurrent = syncChanges(state.store, sent);
+    state.store = applySyncChanges(payload.data, concurrent);
+    state.syncBase = payload.data;
+    state.syncVersion = payload.version || null;
+    saveLocalStore();
   }
 
   function selectStartupPosition() {
@@ -1809,6 +1864,7 @@
       validateStore(parsed);
       if (!parsed.exerciseOverrides || typeof parsed.exerciseOverrides !== 'object') parsed.exerciseOverrides = {};
       delete parsed.localSyncBase;
+      delete parsed.localSyncVersion;
       return parsed;
     } catch {
       return emptyStore();
@@ -1825,8 +1881,12 @@
     } catch { return null; }
   }
 
+  function loadSyncVersion() {
+    try { return JSON.parse(localStorage.getItem(STORE_KEY) || '{}').localSyncVersion || null; } catch { return null; }
+  }
+
   function saveLocalStore() {
-    localStorage.setItem(STORE_KEY, JSON.stringify({ ...state.store, localSyncBase: state.syncBase }));
+    localStorage.setItem(STORE_KEY, JSON.stringify({ ...state.store, localSyncBase: state.syncBase, localSyncVersion: state.syncVersion }));
   }
 
   function copySyncData(value) {
@@ -1915,7 +1975,7 @@
       warning.hidden = !closed.length && !state.cloudError;
       const labels = closed.map(s => s.dayId + ' — ' + s.date.split('-').reverse().join('/'));
       message.textContent = (labels.length ? 'Allenamenti da sincronizzare: ' + labels.join(', ') : '')
-        + (state.cloudError ? (labels.length ? ' · ' : '') + 'Cloud non disponibile. Dati locali conservati.' : '');
+        + (state.cloudError ? (labels.length ? ' · ' : '') + (state.syncErrorMessage || 'Cloud non disponibile') + '. Dati locali conservati.' : '');
       const retry = document.getElementById('syncWarningBtn');
       if (retry) retry.disabled = !state.syncReady || state.cloudBusy;
     }
@@ -1945,40 +2005,15 @@
     state.cloudBusy = true;
     updateSyncUI();
     try {
-      if (!state.syncBase) {
-        const remote = await fetchRemoteStore();
-        state.store = applySyncChanges(remote, syncChanges(state.store, remote, true));
-        state.syncBase = remote;
-        saveLocalStore();
-      }
-      const changes = pendingSync();
-      if (hasPending(changes)) {
-        const sent = copySyncData(state.store);
-        const response = await apiFetch({
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...changes, manualSync: true, expectedSessionVersions: Object.fromEntries(changes.sessions.map(s => [s.id, state.syncBase.sessions.find(b => b.id === s.id)?.updatedAt ?? null])) }),
-        });
-        if (!response.ok) throw new Error(await responseError(response));
-        const payload = await response.json();
-        validateStore(payload.data);
-        // Keep edits made while the network request was in flight.
-        const concurrent = syncChanges(state.store, sent);
-        state.store = applySyncChanges(payload.data, concurrent);
-        state.syncBase = payload.data;
-      } else {
-        const remote = await fetchRemoteStore();
-        state.store = applySyncChanges(remote, pendingSync());
-        state.syncBase = remote;
-      }
+      await reconcileCloud();
       state.cloudError = false;
-      saveLocalStore();
+      state.syncErrorMessage = '';
       render();
     } catch (error) {
       console.error(error);
       state.cloudError = true;
-      saveLocalStore();
-      alert('Sincronizzazione non riuscita: ' + (error.message || 'errore cloud') + '. I dati restano sul dispositivo.');
+      state.syncErrorMessage = error.message || 'Cloud non disponibile';
+      alert('Sincronizzazione non riuscita: ' + state.syncErrorMessage + '. I dati restano sul dispositivo.');
     } finally {
       state.cloudBusy = false;
       updateSyncUI();
