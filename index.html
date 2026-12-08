@@ -32,7 +32,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="./styles.css?v=8.4-manual-sync" />
+  <link rel="stylesheet" href="./styles.css?v=8.8-discard" />
 </head>
 <body>
   <main class="app">
@@ -56,11 +56,14 @@
     <div class="manual-sync-row">
       <div style="min-width:0;flex:1">
         <span id="daySyncStatus" class="sync-status" role="status">Verifica cloud…</span>
-        <div id="syncWarning" class="sync-status" data-mode="working" role="status" style="white-space:normal;overflow-wrap:anywhere" hidden>
+        <div id="syncWarning" class="sync-status" data-mode="working" role="status" style="white-space:pre-line;overflow-wrap:anywhere" hidden>
           <span id="syncWarningText"></span>
         </div>
       </div>
-      <button id="manualSyncBtn" class="manual-sync-btn" type="button" style="flex-shrink:0" disabled>↥ SINCRONIZZA</button>
+      <div class="sync-action-stack">
+        <button id="manualSyncBtn" class="manual-sync-btn" type="button" disabled>↥ SINCRONIZZA</button>
+        <button id="discardSyncBtn" class="manual-sync-btn discard-sync-btn" type="button" disabled>DISCARD</button>
+      </div>
     </div>
 
     <div class="date-row">
@@ -245,6 +248,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=8.7-single-sync" defer></script>
+  <script src="./app.js?v=8.8-discard" defer></script>
 </body>
 </html>
