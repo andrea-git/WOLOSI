@@ -1473,3 +1473,7 @@ html[data-theme="dark"] #dateInput { background:var(--dark-control) !important; 
 html[data-theme="dark"] .sync-warning { background:#362b1c; color:#fcd34d; border-color:#92621f; }
 html[data-theme="dark"] #daySyncStatus[data-mode="ok"] { color:#86efac !important; }
 html[data-theme="dark"] #daySyncStatus[data-mode="working"] { color:#fcd34d !important; }
+
+.sync-action-stack { display:grid; gap:5px; flex-shrink:0; }
+.discard-sync-btn { background:transparent; color:#b91c1c; border-color:#b91c1c; }
+html[data-theme="dark"] .discard-sync-btn { color:#fda4af; border-color:#804052; background:#38212c; }
