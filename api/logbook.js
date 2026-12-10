@@ -39,7 +39,7 @@ export default async function handler(req, res) {
       // Do not write if the GET representation is different from the current blob.
       const metadata = remote ? await head(BLOB_PATH) : null;
       if (remote && metadata.etag !== remote.version) {
-        return res.status(409).json({ error: 'SYNC_METADATA: ETag GET e HEAD differenti. Scrittura annullata.' });
+        return res.status(409).json({ error: 'SYNC_METADATA: GET=' + JSON.stringify(remote.version) + ' HEAD=' + JSON.stringify(metadata.etag) + '. Scrittura annullata.' });
       }
       const merged = mergeStores(current, incoming);
 
