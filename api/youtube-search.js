@@ -1,7 +1,7 @@
 export default async function handler(req,res){
 res.setHeader('Cache-Control','no-store');
 if(req.method!=='GET')return res.status(405).json({error:'Metodo non consentito'});
-if(!process.env.LOGBOOK_PIN || req.headers['x-logbook-pin']!==process.env.LOGBOOK_PIN)return res.status(401).json({error:'Accedi prima al logbook.'});
+if(process.env.LOGBOOK_PIN && req.headers['x-logbook-pin']!==process.env.LOGBOOK_PIN)return res.status(401).json({error:'Accedi prima al logbook.'});
 const key=process.env.YOUTUBE_API_KEY;
 if(!key)return res.status(503).json({error:'Ricerca da configurare: YOUTUBE_API_KEY. Puoi già incollare un link YouTube.'});
 const q=String(req.query.q||'').trim().slice(0,150);
