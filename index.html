@@ -49,7 +49,11 @@ html[data-theme="dark"] .youtube-panel,html[data-theme="dark"] .yt-form button,h
 .session-sticky{position:sticky;top:0;z-index:12;background:#e5e7eb;padding-bottom:5px}
 .session-sticky .tabs{position:static}
 .session-date-bar{border:2px solid #15803d;border-radius:10px;padding:7px 10px;background:#f0fdf4;color:#166534}
-.session-date-bar[data-mode="history"],.session-date-bar[data-mode="unlocked"]{border-color:#b45309;background:#fffbeb;color:#92400e}
+.app{--session-border:#15803d}
+.app:has(#sessionDateBar[data-mode="unlocked"]){--session-border:#ea580c}
+.app:has(#sessionDateBar[data-mode="history"]){--session-border:#dc2626}
+.session-date-bar[data-mode="unlocked"]{background:#fff7ed;color:#c2410c}
+.session-date-bar[data-mode="history"]{background:#fef2f2;color:#b91c1c}
 .session-date-main{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .session-date-label{font-size:10px;font-weight:900;letter-spacing:.03em}
 .session-date-button{font-size:20px;font-weight:900;background:transparent;color:inherit;border:0;padding:2px 0;cursor:pointer;white-space:nowrap}
@@ -59,7 +63,13 @@ html[data-theme="dark"] .youtube-panel,html[data-theme="dark"] .yt-form button,h
 #goTodayBtn{background:#166534;color:white;border-color:#166534}
 html[data-theme="dark"] .session-sticky{background:#0e1420}
 html[data-theme="dark"] .session-date-bar{background:#142c24;color:#86efac;border-color:#4ade80}
-html[data-theme="dark"] .session-date-bar[data-mode="history"],html[data-theme="dark"] .session-date-bar[data-mode="unlocked"]{background:#352a17;color:#fbbf24;border-color:#fbbf24}
+html[data-theme="dark"] .app{--session-border:#4ade80}
+html[data-theme="dark"] .app:has(#sessionDateBar[data-mode="unlocked"]){--session-border:#fb923c}
+html[data-theme="dark"] .app:has(#sessionDateBar[data-mode="history"]){--session-border:#f87171}
+html[data-theme="dark"] .session-date-bar[data-mode="unlocked"]{background:#38271b;color:#fdba74}
+html[data-theme="dark"] .session-date-bar[data-mode="history"]{background:#381f26;color:#fca5a5}
+html[data-theme] .app .session-date-bar,
+html[data-theme] .app #exerciseList .exercise-card:not(.day-summary){border-color:var(--session-border) !important;}
 </style>
 </head>
 <body>
