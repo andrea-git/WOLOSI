@@ -23,7 +23,7 @@ export default async function handler(req, res) {
 
       const remote = await readRemoteStore();
       const current = remote?.data || null;
-      if (incoming.expectedVersion && incoming.expectedVersion !== remote?.version) return res.status(409).json({ error: 'SYNC_VERSION: versione locale diversa dalla versione letta dal server.' });
+      if (incoming.expectedVersion && !sameBlobVersion(incoming.expectedVersion, remote?.version)) return res.status(409).json({ error: 'SYNC_VERSION: versione locale diversa dalla versione letta dal server.' });
       if (incoming.manualSync) {
         const existing = new Map((current?.sessions || []).map(s => [s.id, s]));
         for (const session of incoming.sessions) {
@@ -38,7 +38,7 @@ export default async function handler(req, res) {
       // Read authoritative metadata immediately before the conditional write.
       // Do not write if the GET representation is different from the current blob.
       const metadata = remote ? await head(BLOB_PATH) : null;
-      if (remote && metadata.etag !== remote.version) {
+      if (remote && !sameBlobVersion(metadata.etag, remote.version)) {
         return res.status(409).json({ error: 'SYNC_METADATA: GET=' + JSON.stringify(remote.version) + ' HEAD=' + JSON.stringify(metadata.etag) + '. Scrittura annullata.' });
       }
       const merged = mergeStores(current, incoming);
@@ -61,6 +61,12 @@ export default async function handler(req, res) {
     console.error(error);
     return res.status(500).json({ error: error?.message || 'Errore storage' });
   }
+}
+
+// GET can return a weak validator; HEAD provides the strong validator for If-Match.
+function sameBlobVersion(a, b) {
+  return typeof a === 'string' && typeof b === 'string' &&
+    a.replace(/^W\//, '') === b.replace(/^W\//, '');
 }
 
 function isAuthorized(req) {
