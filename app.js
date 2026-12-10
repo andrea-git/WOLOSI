@@ -708,9 +708,9 @@
           reps: [...prev1.reps],
           rir: [...prev1.rir],
         };
-        target.updatedAt = Math.max(Date.now(), Number(target.updatedAt || 0) + 1);
-        upsertSession(target);
+        scheduleSave(target, true);
         renderExercises();
+        maybeFinishWorkout(day, target);
       });
 
       const clearBtn = fragment.querySelector('.clear-today-btn');
@@ -771,6 +771,16 @@
         });
 
         [loadInput, repsInput, rirInput].forEach((input) => {
+          let autoCopied = false;
+          input.addEventListener('change', () => {
+            autoCopied = false;
+            maybeFinishWorkout(day, getOrCreateSession(day));
+          });
+          input.addEventListener('blur', () => {
+            if (!autoCopied) return;
+            autoCopied = false;
+            maybeFinishWorkout(day, getOrCreateSession(day));
+          });
           input.addEventListener('focus', () => {
             if (historyLocked()) return;
             if (i > 0) {
@@ -792,6 +802,7 @@
                   liveLog.rir[i] = previousRir;
                   liveSession.exercises[effectiveId] = liveLog;
                   scheduleSave(liveSession, true);
+                  autoCopied = true;
                   renderDaySummary(day, liveSession);
 
                   loadInput.value = previousLoad;
@@ -860,6 +871,7 @@
         target.updatedAt = Math.max(Date.now(), Number(target.updatedAt || 0) + 1);
         upsertSession(target);
         renderExercises();
+        maybeFinishWorkout(day, target);
       });
 
       const historyOpenBtn = fragment.querySelector('.history-open-btn');
@@ -872,6 +884,7 @@
       const notes = fragment.querySelector('.notes');
       notes.value = current.notes || '';
       notes.addEventListener('input', () => updateNotes(day, exercise, effectiveId, notes.value));
+      notes.addEventListener('change', () => maybeFinishWorkout(day, getOrCreateSession(day)));
 
       // Read-only notes from the same historical sessions as the set columns.
       const previousNotes = [
@@ -1195,6 +1208,25 @@
     const current = normalizeExerciseLog(session.exercises[effectiveId], exercise.sets);
     session.exercises[effectiveId] = { ...current, notes: value };
     scheduleSave(session, String(value ?? '').trim() !== '');
+  }
+
+  // Completion is checked on committed edits, never on refresh/render or every keystroke.
+  function maybeFinishWorkout(day, session) {
+    if (!day || !session || historyLocked() || isHistorical() ||
+        session.id !== sessionKey() || !session.workoutTimer?.startedAt ||
+        session.workoutTimer.endedAt) return;
+    const filled = value => String(value ?? '').trim() !== '';
+    const complete = day.exercises.every(exercise => {
+      const variant = selectedVariant(day, exercise, session);
+      const log = normalizeExerciseLog(session.exercises?.[variant.id], exercise.sets);
+      if (exercise.optional && !hasExerciseSeriesData(log)) return true;
+      return Array.from({ length: log.setCount }, (_, i) =>
+        filled(log.loads[i]) && filled(log.reps[i]) && filled(log.rir[i])
+      ).every(Boolean);
+    });
+    if (complete && window.confirm('Tutte le serie sono compilate. Hai finito l’allenamento?')) {
+      endWorkoutTimer();
+    }
   }
 
   function scheduleSave(session, autoStart = false) {
