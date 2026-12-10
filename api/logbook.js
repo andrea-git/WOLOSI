@@ -23,7 +23,7 @@ export default async function handler(req, res) {
 
       const remote = await readRemoteStore();
       const current = remote?.data || null;
-      if (incoming.expectedVersion && incoming.expectedVersion !== remote?.version) return res.status(409).json({ error: 'Il cloud è cambiato durante la sincronizzazione. Riprova.' });
+      if (incoming.expectedVersion && incoming.expectedVersion !== remote?.version) return res.status(409).json({ error: 'SYNC_VERSION: versione locale diversa dalla versione letta dal server.' });
       if (incoming.manualSync) {
         const existing = new Map((current?.sessions || []).map(s => [s.id, s]));
         for (const session of incoming.sessions) {
@@ -51,7 +51,7 @@ export default async function handler(req, res) {
     res.setHeader('Allow', 'GET, PUT');
     return res.status(405).json({ error: 'Metodo non consentito' });
   } catch (error) {
-    if (error instanceof BlobPreconditionFailedError) return res.status(409).json({ error: 'Il cloud è cambiato durante la sincronizzazione. Riprova.' });
+    if (error instanceof BlobPreconditionFailedError) return res.status(409).json({ error: 'SYNC_PRECONDITION: Vercel Blob ha rifiutato la scrittura condizionale.' });
     console.error(error);
     return res.status(500).json({ error: error?.message || 'Errore storage' });
   }
