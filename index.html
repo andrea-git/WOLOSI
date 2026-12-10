@@ -45,6 +45,22 @@
 #ytFrame{width:100%;height:clamp(200px,56vw,400px);margin-top:8px;background:#000}
 html[data-theme="dark"] .youtube-panel,html[data-theme="dark"] .yt-form button,html[data-theme="dark"] .yt-result{background:#172131;color:#f1f5f9;border-color:#35445a}
 </style>
+<style>
+.session-sticky{position:sticky;top:0;z-index:12;background:#e5e7eb;padding-bottom:5px}
+.session-sticky .tabs{position:static}
+.session-date-bar{border:2px solid #15803d;border-radius:10px;padding:7px 10px;background:#f0fdf4;color:#166534}
+.session-date-bar[data-mode="history"],.session-date-bar[data-mode="unlocked"]{border-color:#b45309;background:#fffbeb;color:#92400e}
+.session-date-main{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.session-date-label{font-size:10px;font-weight:900;letter-spacing:.03em}
+.session-date-button{font-size:20px;font-weight:900;background:transparent;color:inherit;border:0;padding:2px 0;cursor:pointer;white-space:nowrap}
+.session-date-actions{display:flex;flex-direction:column;gap:4px;align-items:stretch}
+.session-date-actions button{font-size:11px;font-weight:800;border:1px solid currentColor;border-radius:6px;padding:5px 8px;background:transparent;color:inherit}
+.session-date-actions button[hidden]{display:none}
+#goTodayBtn{background:#166534;color:white;border-color:#166534}
+html[data-theme="dark"] .session-sticky{background:#0e1420}
+html[data-theme="dark"] .session-date-bar{background:#142c24;color:#86efac;border-color:#4ade80}
+html[data-theme="dark"] .session-date-bar[data-mode="history"],html[data-theme="dark"] .session-date-bar[data-mode="unlocked"]{background:#352a17;color:#fbbf24;border-color:#fbbf24}
+</style>
 </head>
 <body>
   <main class="app">
@@ -71,7 +87,18 @@ html[data-theme="dark"] .youtube-panel,html[data-theme="dark"] .yt-form button,h
   <div id="ytResults"></div>
   <div id="ytFrame" hidden></div>
 </details>
+    <div class="session-sticky">
     <nav id="tabs" class="tabs" aria-label="Giorni allenamento"></nav>
+    <div id="sessionDateBar" class="session-date-bar" data-mode="today">
+      <div class="session-date-main">
+        <div><div id="sessionDateLabel" class="session-date-label">OGGI</div><input id="dateInput" type="date" /></div>
+        <div class="session-date-actions">
+          <button id="historyUnlockBtn" type="button" hidden>Sblocca modifica</button>
+          <button id="goTodayBtn" type="button" hidden>Vai a oggi</button>
+        </div>
+      </div>
+    </div>
+    </div>
     <div class="manual-sync-row">
       <div style="min-width:0;flex:1">
         <span id="daySyncStatus" class="sync-status" role="status">Verifica cloud…</span>
@@ -86,9 +113,9 @@ html[data-theme="dark"] .youtube-panel,html[data-theme="dark"] .yt-form button,h
     </div>
 
     <div class="date-row">
-      <label for="dateInput">Data</label>
+      <span>Scheda</span>
       <button id="shareWorkoutBtn" type="button" class="copy-last-btn" title="Condividi scheda del giorno su WhatsApp" aria-label="Condividi scheda del giorno su WhatsApp" style="display:inline-flex;align-items:center;gap:6px;min-height:34px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M5 13v7h14v-7"/></svg>Condividi</button>
-      <input id="dateInput" type="date" />
+
     </div>
 
     <div class="workout-total-start-row" aria-label="Avvio cronometro totale workout">
@@ -267,7 +294,7 @@ html[data-theme="dark"] .youtube-panel,html[data-theme="dark"] .yt-form button,h
     </div>
   </div>
 
-  <script src="./app.js?v=8.9-auto-start" defer></script>
+  <script src="./app.js?v=9.0-history-lock" defer></script>
 <script src="./youtube-player.js?v=2-pip" defer></script>
 </body>
 </html>
