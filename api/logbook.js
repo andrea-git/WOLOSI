@@ -1,4 +1,4 @@
-import { get, put, BlobPreconditionFailedError } from '@vercel/blob';
+import { get, head, put, BlobPreconditionFailedError } from '@vercel/blob';
 
 const BLOB_PATH = 'workout-logbook/logbook.json';
 
@@ -35,12 +35,18 @@ export default async function handler(req, res) {
           }
         }
       }
+      // Read authoritative metadata immediately before the conditional write.
+      // Do not write if the GET representation is different from the current blob.
+      const metadata = remote ? await head(BLOB_PATH) : null;
+      if (remote && metadata.etag !== remote.version) {
+        return res.status(409).json({ error: 'SYNC_METADATA: ETag GET e HEAD differenti. Scrittura annullata.' });
+      }
       const merged = mergeStores(current, incoming);
 
       const saved = await put(BLOB_PATH, JSON.stringify(merged, null, 2), {
         access: 'private',
         allowOverwrite: !!remote,
-        ...(remote?.version ? { ifMatch: remote.version } : {}),
+        ...(metadata?.etag ? { ifMatch: metadata.etag } : {}),
         contentType: 'application/json',
         cacheControlMaxAge: 60,
       });
@@ -51,7 +57,7 @@ export default async function handler(req, res) {
     res.setHeader('Allow', 'GET, PUT');
     return res.status(405).json({ error: 'Metodo non consentito' });
   } catch (error) {
-    if (error instanceof BlobPreconditionFailedError) return res.status(409).json({ error: 'SYNC_PRECONDITION: Vercel Blob ha rifiutato la scrittura condizionale.' });
+    if (error instanceof BlobPreconditionFailedError) return res.status(409).json({ error: 'SYNC_PRECONDITION: Vercel Blob ha rifiutato la scrittura anche dopo verifica HEAD.' });
     console.error(error);
     return res.status(500).json({ error: error?.message || 'Errore storage' });
   }
