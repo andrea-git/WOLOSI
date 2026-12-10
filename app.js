@@ -11,6 +11,7 @@
     date: localDateISO(),
     referenceDate: localDateISO(),
     referenceDayId: null,
+    unlockedHistory: null,
     store: loadLocalStore(),
     cloudBusy: false,
     syncReady: false,
@@ -89,6 +90,7 @@
       state.activeDayId = state.plan.days?.[0]?.id || 'G1';
 
       await initializeCloudStore();
+      state.unlockedHistory = null;
       selectStartupPosition();
       state.referenceDate = state.date;
       state.referenceDayId = state.activeDayId;
@@ -139,12 +141,28 @@
     const dateButton = document.createElement('button');
     dateButton.type = 'button';
     dateButton.id = els.dateInput.id;
-    dateButton.style.cssText = 'padding:7px 9px;border:2px solid #94a3b8;border-radius:9px;background:#fff;color:#000;font-weight:700;font-size:inherit';
+    dateButton.className = 'session-date-button';
     dateButton.setAttribute('aria-haspopup', 'dialog');
     els.dateInput.replaceWith(dateButton);
     els.dateInput = dateButton;
     updateDateButton();
     dateButton.addEventListener('click', openDatePicker);
+    document.getElementById('historyUnlockBtn').addEventListener('click', () => {
+      if (!isHistorical()) return;
+      if (state.unlockedHistory === sessionKey()) state.unlockedHistory = null;
+      else {
+        if (!confirm('Modificare lo storico ' + state.activeDayId + ' del ' + state.date.split('-').reverse().join('/') + '?')) return;
+        state.unlockedHistory = sessionKey();
+      }
+      renderExercises();
+    });
+    document.getElementById('goTodayBtn').addEventListener('click', () => {
+      state.unlockedHistory = null;
+      state.date = localDateISO();
+      state.referenceDate = state.date;
+      state.referenceDayId = state.activeDayId;
+      render();
+    });
 
     document.getElementById('manualSyncBtn')?.addEventListener('click', syncNow);
     document.getElementById('discardSyncBtn')?.addEventListener('click', discardLocalChanges);
@@ -430,12 +448,26 @@
     if (dayId === state.activeDayId) return false;
     const nextDate = resolveDayDate(dayId);
     if (!nextDate) return false;
+    state.unlockedHistory = null;
     state.activeDayId = dayId;
     state.date = nextDate;
     return true;
   }
 
+  function sessionKey() { return state.activeDayId + ':' + state.date; }
+  function isHistorical() { return state.date !== localDateISO(); }
+  function historyLocked() { return isHistorical() && state.unlockedHistory !== sessionKey(); }
+
   function updateDateButton() {
+    const historical = isHistorical();
+    const locked = historyLocked();
+    const bar = document.getElementById('sessionDateBar');
+    bar.dataset.mode = historical ? (locked ? 'history' : 'unlocked') : 'today';
+    document.getElementById('sessionDateLabel').textContent = (historical ? (locked ? 'STORICO · SOLA LETTURA' : 'STORICO · MODIFICA ABILITATA') : 'OGGI') + ' · ' + state.activeDayId;
+    const unlock = document.getElementById('historyUnlockBtn');
+    unlock.hidden = !historical;
+    unlock.textContent = locked ? 'Sblocca modifica' : 'Blocca modifica';
+    document.getElementById('goTodayBtn').hidden = !historical;
     els.dateInput.textContent = state.date.split('-').reverse().join('/') + ' ▾';
     els.dateInput.setAttribute('aria-label', 'Seleziona data: ' + state.date.split('-').reverse().join('/'));
     updateSyncUI();
@@ -461,6 +493,7 @@
     };
     function choose(date) {
       if (!available.has(date)) return;
+      state.unlockedHistory = null;
       state.date = date;
       state.referenceDate = date;
       state.referenceDayId = state.activeDayId;
@@ -562,6 +595,7 @@
     for (const exercise of day.exercises) {
       const fragment = els.template.content.cloneNode(true);
       const card = fragment.querySelector('.exercise-card');
+      fragment.querySelector('.today-head span').textContent = isHistorical() ? shortDate(state.date) : 'Oggi';
       const variant = selectedVariant(day, exercise, session);
       const slotKey = variant.key;
       const override = variant.override;
@@ -738,6 +772,7 @@
 
         [loadInput, repsInput, rirInput].forEach((input) => {
           input.addEventListener('focus', () => {
+            if (historyLocked()) return;
             if (i > 0) {
               const liveSession = getOrCreateSession(day);
               const liveLog = normalizeExerciseLog(liveSession.exercises[effectiveId], exercise.sets);
@@ -860,6 +895,9 @@
         notesAnchor = item;
       }
 
+      if (historyLocked()) {
+        card.querySelectorAll('input,textarea,button:not(.history-open-btn):not(.machine-photo-open)').forEach(el => { el.disabled = true; });
+      }
       card.dataset.exerciseId = effectiveId;
       els.exerciseList.appendChild(fragment);
     }
@@ -948,7 +986,7 @@
   }
 
   function startWorkoutTimer() {
-    if (!state.plan) return;
+    if (historyLocked() || !state.plan) return;
     const day = state.plan.days.find((d) => d.id === state.activeDayId);
     if (!day) return;
 
@@ -979,6 +1017,7 @@
   }
 
   function toggleWorkoutPause() {
+    if (historyLocked()) return;
     const day = state.plan?.days.find(d => d.id === state.activeDayId);
     if (!day) return;
     const session = getOrCreateSession(day);
@@ -997,7 +1036,7 @@
   }
 
   function endWorkoutTimer() {
-    if (!state.plan) return;
+    if (historyLocked() || !state.plan) return;
     const day = state.plan.days.find((d) => d.id === state.activeDayId);
     if (!day) return;
 
@@ -1032,15 +1071,15 @@
 
       const elapsedMs = workoutElapsedMs(timer);
       if (els.workoutPauseBtn) {
-        els.workoutPauseBtn.disabled = !running;
+        els.workoutPauseBtn.disabled = historyLocked() || !running;
         els.workoutPauseBtn.textContent = running && timer.pausedAt ? 'RIPRENDI' : 'PAUSA';
       }
 
       const formatted = formatWorkoutTotalTime(elapsedMs);
       els.workoutTotalDisplay.textContent = formatted;
       if (els.workoutTotalDisplayTop) els.workoutTotalDisplayTop.textContent = formatted;
-      els.workoutStartBtn.disabled = running;
-      els.workoutEndBtn.disabled = !running;
+      els.workoutStartBtn.disabled = historyLocked() || running;
+      els.workoutEndBtn.disabled = historyLocked() || !running;
     };
 
     update();
@@ -1140,6 +1179,7 @@
   }
 
   function updateSeriesField(day, exercise, effectiveId, setIndex, field, value) {
+    if (historyLocked()) return;
     const session = getOrCreateSession(day);
     const current = normalizeExerciseLog(session.exercises[effectiveId], exercise.sets);
     const values = ensureLength(current[field], current.setCount);
@@ -1150,6 +1190,7 @@
   }
 
   function updateNotes(day, exercise, effectiveId, value) {
+    if (historyLocked()) return;
     const session = getOrCreateSession(day);
     const current = normalizeExerciseLog(session.exercises[effectiveId], exercise.sets);
     session.exercises[effectiveId] = { ...current, notes: value };
@@ -1335,7 +1376,7 @@
       b.addEventListener('click', action);
       return b;
     }
-    const step = delta => selectSlotVariant(session, base, variants[(index + delta + variants.length) % variants.length]);
+    const step = delta => { if (!historyLocked()) selectSlotVariant(session, base, variants[(index + delta + variants.length) % variants.length]); };
     if (variants.length > 1) {
       bar.append(button('‹', 'Variante precedente', () => step(-1)));
       const label = document.createElement('span');
@@ -1721,7 +1762,7 @@
 
       restorePerformanceEvaluation(indicator, currentRaw, previousRaw, previousSession?.id);
 
-      indicator.disabled = !currentRaw || !previousRaw;
+      indicator.disabled = historyLocked() || !currentRaw || !previousRaw;
       indicator.title = indicator.disabled
         ? 'Nessuna sessione precedente confrontabile'
         : `Valuta la prestazione del ${shortDate(session.date)}`;
@@ -2035,6 +2076,7 @@
       state.syncVersion = version;
       state.cloudError = false;
       state.syncErrorMessage = '';
+      state.unlockedHistory = null;
       selectStartupPosition();
       state.referenceDate = state.date;
       state.referenceDayId = state.activeDayId;
