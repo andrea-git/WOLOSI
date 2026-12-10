@@ -33,6 +33,18 @@
     })();
   </script>
   <link rel="stylesheet" href="./styles.css?v=8.8-discard" />
+<style>
+.youtube-panel{border:1px solid #94a3b8;border-radius:10px;padding:10px;margin:8px 0;background:#fff;color:#172033}
+.youtube-panel summary{cursor:pointer;font-weight:750;font-size:14px}
+.yt-form{display:flex;gap:6px;margin-top:10px}
+.yt-form input{flex:1;min-width:0;padding:7px;border-radius:7px}
+.yt-form button,.yt-result{border:1px solid #94a3b8;border-radius:7px;background:#f8fafc;color:#172033;padding:8px;cursor:pointer}
+#ytResults{display:grid;gap:5px}
+.yt-result{display:flex;align-items:center;text-align:left;gap:8px;font-size:12px}
+.yt-result img{width:90px;aspect-ratio:16/9;object-fit:cover}
+#ytFrame{width:100%;height:clamp(200px,56vw,400px);margin-top:8px;background:#000}
+html[data-theme="dark"] .youtube-panel,html[data-theme="dark"] .yt-form button,html[data-theme="dark"] .yt-result{background:#172131;color:#f1f5f9;border-color:#35445a}
+</style>
 </head>
 <body>
   <main class="app">
@@ -52,6 +64,13 @@
       </div></div>
     </header>
 
+    <details id="youtubePanel" class="youtube-panel">
+  <summary><span style="color:#e54848">▶</span> YouTube <span style="font-size:11px;font-weight:500;opacity:.7">Player</span></summary>
+  <form id="ytForm" class="yt-form"><input id="ytQuery" type="search" placeholder="Cerca o incolla link YouTube" aria-label="Cerca video YouTube" required><button type="submit">Cerca</button></form>
+  <div id="ytStatus" role="status" style="font-size:12px;margin:6px 0">Cerca un video oppure incolla un link.</div>
+  <div id="ytResults"></div>
+  <div id="ytFrame" hidden></div>
+</details>
     <nav id="tabs" class="tabs" aria-label="Giorni allenamento"></nav>
     <div class="manual-sync-row">
       <div style="min-width:0;flex:1">
@@ -249,5 +268,6 @@
   </div>
 
   <script src="./app.js?v=8.8-discard" defer></script>
+<script src="./youtube-player.js?v=1" defer></script>
 </body>
 </html>
