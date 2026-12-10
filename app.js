@@ -756,7 +756,7 @@
                   liveLog.reps[i] = previousReps;
                   liveLog.rir[i] = previousRir;
                   liveSession.exercises[effectiveId] = liveLog;
-                  scheduleSave(liveSession);
+                  scheduleSave(liveSession, true);
                   renderDaySummary(day, liveSession);
 
                   loadInput.value = previousLoad;
@@ -1145,7 +1145,7 @@
     const values = ensureLength(current[field], current.setCount);
     values[setIndex] = value;
     session.exercises[effectiveId] = { ...current, [field]: values };
-    scheduleSave(session);
+    scheduleSave(session, String(value ?? '').trim() !== '');
     renderDaySummary(day, session);
   }
 
@@ -1153,12 +1153,23 @@
     const session = getOrCreateSession(day);
     const current = normalizeExerciseLog(session.exercises[effectiveId], exercise.sets);
     session.exercises[effectiveId] = { ...current, notes: value };
-    scheduleSave(session);
+    scheduleSave(session, String(value ?? '').trim() !== '');
   }
 
-  function scheduleSave(session) {
+  function scheduleSave(session, autoStart = false) {
+    const shouldStart = autoStart && !session.workoutTimer?.startedAt;
+    if (shouldStart) {
+      session.workoutTimer = {
+        startedAt: Date.now(),
+        endedAt: null,
+        durationMs: null,
+        pausedAt: null,
+        pausedMs: 0,
+      };
+    }
     session.updatedAt = Math.max(Date.now(), Number(session.updatedAt || 0) + 1);
     upsertSession(session);
+    if (shouldStart) renderWorkoutTotalTimer(session);
   }
 
   function getOrCreateSession(day) {
