@@ -157,11 +157,28 @@
       renderExercises();
     });
     document.getElementById('goTodayBtn').addEventListener('click', () => {
+      if (!state.plan?.days?.length) return;
       state.unlockedHistory = null;
-      state.date = localDateISO();
+      const today = localDateISO();
+      const todaysSessions = state.store.sessions
+        .filter(s => s.date === today &&
+          state.plan.days.some(d => d.id === s.dayId) &&
+          (hasAnyData(s) || s.workoutTimer?.startedAt))
+        .sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0));
+      const current = todaysSessions.find(s => s.workoutTimer?.startedAt && !s.workoutTimer.endedAt)
+        || todaysSessions[0];
+      if (current) {
+        state.activeDayId = current.dayId;
+        state.date = today;
+        const day = state.plan.days.find(d => d.id === current.dayId);
+        state.startupTarget = { dayId: day.id, ...(firstIncompleteSet(day, current) || { exerciseId: null, setIndex: 0 }) };
+      } else {
+        selectStartupPosition();
+      }
       state.referenceDate = state.date;
       state.referenceDayId = state.activeDayId;
       render();
+      scrollToStartupTarget();
     });
 
     document.getElementById('manualSyncBtn')?.addEventListener('click', syncNow);
