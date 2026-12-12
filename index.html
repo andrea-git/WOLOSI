@@ -71,6 +71,10 @@ html[data-theme="dark"] .session-date-bar[data-mode="history"]{background:#381f2
 html[data-theme] .app .session-date-bar,
 html[data-theme] .app #exerciseList .exercise-card:not(.day-summary){border-color:var(--session-border) !important;}
 </style>
+<style>
+.machine-adjustments{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;min-width:0}
+.machine-adjustments .machine-field,.machine-adjustments input{min-width:0}
+</style>
 </head>
 <body>
   <main class="app">
@@ -154,6 +158,14 @@ html[data-theme] .app #exerciseList .exercise-card:not(.day-summary){border-colo
             <label class="machine-field">Macchina
               <input class="machine-input" type="text" placeholder="es. Precor nera" autocomplete="off">
             </label>
+            <div class="machine-adjustments">
+              <label class="machine-field">Schienale
+                <input class="machine-input" data-machine-adjustment="backrest" type="text" placeholder="—" autocomplete="off">
+              </label>
+              <label class="machine-field">Seduta
+                <input class="machine-input" data-machine-adjustment="seat" type="text" placeholder="—" autocomplete="off">
+              </label>
+            </div>
             <div class="exercise-id-row">
               <div class="exercise-id-display">
                 <span class="exercise-id-label">ID</span>
@@ -304,7 +316,7 @@ html[data-theme] .app #exerciseList .exercise-card:not(.day-summary){border-colo
     </div>
   </div>
 
-  <script src="./app.js?v=9.2-g5-upright" defer></script>
+  <script src="./app.js?v=9.3-machine-adjustments" defer></script>
 <script src="./youtube-player.js?v=2-pip" defer></script>
 </body>
 </html>
