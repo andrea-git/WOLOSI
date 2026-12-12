@@ -681,6 +681,16 @@
         setExerciseOverride(slotKey, { machine: machineInput.value });
       });
 
+      for (const field of ['backrest', 'seat']) {
+        const input = fragment.querySelector('[data-machine-adjustment="' + field + '"]');
+        if (!input) continue;
+        input.value = override[field] ?? '';
+        input.addEventListener('input', () => {
+          if (historyLocked()) return;
+          setExerciseOverride(slotKey, { [field]: input.value });
+        });
+      }
+
       fragment.querySelector('.exercise-id-value').textContent = effectiveId;
       fragment.querySelector('.edit-name-btn').addEventListener('click', () => {
         openNameModal(day, exercise, slotKey, displayName);
@@ -1448,8 +1458,10 @@
     const overrides = ensureOverridesStore();
     overrides[slotKey] = { ...(overrides[slotKey] || {}), ...patch };
 
-    if (patch.machine !== undefined && String(patch.machine).trim() === '') {
-      delete overrides[slotKey].machine;
+    for (const field of ['machine', 'backrest', 'seat']) {
+      if (patch[field] !== undefined && String(patch[field]).trim() === '') {
+        delete overrides[slotKey][field];
+      }
     }
     if (patch.id !== undefined && String(patch.id).trim() === '') {
       delete overrides[slotKey].id;
