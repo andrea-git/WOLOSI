@@ -929,7 +929,7 @@
     'shoulder-press':'Deltoidi anteriori', 'lateral-raise-g4':'Deltoidi laterali', 'face-pull':'Deltoidi posteriori',
     'shrug-machine':'Trapezi', 'chest-press-g4':'Petto', 'curl-machine-g4':'Bicipiti', 'triceps-extension-g4':'Tricipiti',
     'pullover-machine':'Gran dorsale', 'chest-supported-row-g5':'Dorso alto', 'low-cable-fly':'Petto',
-    'standing-multiflight':'Petto', 'lateral-raise-g5':'Deltoidi laterali', 'hammer-curl':'Bicipiti e brachiale',
+    'standing-multiflight':'Petto', 'lateral-raise-g5':'Deltoidi laterali', 'upright-row-g5':'Deltoidi laterali', 'hammer-curl':'Bicipiti e brachiale',
     'seated-dip':'Tricipiti',
   };
 
