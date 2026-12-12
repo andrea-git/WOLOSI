@@ -1095,6 +1095,27 @@
     session.updatedAt = Math.max(Date.now(), Number(session.updatedAt || 0) + 1);
     upsertSession(session);
     renderWorkoutTotalTimer(session);
+    showWorkoutFinished(session.workoutTimer.durationMs);
+  }
+
+  function showWorkoutFinished(durationMs) {
+    document.getElementById('workoutFinishedNotice')?.remove();
+    const notice = document.createElement('div');
+    notice.id = 'workoutFinishedNotice';
+    notice.className = 'workout-finished-notice';
+    notice.setAttribute('role', 'status');
+    const check = document.createElement('span');
+    check.className = 'workout-finished-check';
+    check.setAttribute('aria-hidden', 'true');
+    check.textContent = '✓';
+    const title = document.createElement('strong');
+    title.textContent = 'Allenamento completato';
+    const duration = document.createElement('span');
+    duration.className = 'workout-finished-duration';
+    duration.textContent = formatWorkoutTotalTime(durationMs);
+    notice.append(check, title, duration);
+    document.body.appendChild(notice);
+    window.setTimeout(() => notice.remove(), 2800);
   }
 
   function renderWorkoutTotalTimer(session) {
