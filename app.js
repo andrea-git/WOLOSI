@@ -1248,7 +1248,7 @@
       const log = normalizeExerciseLog(session.exercises?.[variant.id], exercise.sets);
       if (exercise.optional && !hasExerciseSeriesData(log)) return true;
       return Array.from({ length: log.setCount }, (_, i) =>
-        filled(log.loads[i]) && filled(log.reps[i]) && filled(log.rir[i])
+        filled(log.loads[i]) && filled(log.reps[i])
       ).every(Boolean);
     });
     if (complete && window.confirm('Tutte le serie sono compilate. Hai finito l’allenamento?')) {
