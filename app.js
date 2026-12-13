@@ -1254,7 +1254,14 @@
         analyticsGroups.forEach(g=>{const b=analyticsButton(g,()=>{group=g;expanded=null;draw();});b.setAttribute('aria-pressed',String(g===group));groups.append(b);});
         dialog.append(groups);
         const weeks=Array.from({length:4},(_,i)=>analyticsDate(start,7*i));
-        const buckets=aggregatePerformance(weeks,group,catalog,sessions);
+        const historicalWeeks=[];
+        for(let w=oldest;w<start;w=analyticsDate(w,7))historicalWeeks.push(w);
+        const history=aggregatePerformance([...historicalWeeks,...weeks],group,catalog,sessions);
+        const buckets=history.slice(-weeks.length);
+        const lastComparisons=new Map();
+        for(const bucket of history)for(const exercise of bucket.exercises)for(const obs of exercise.observations){
+          if(['up','equal','down'].includes(obs.result))lastComparisons.set(exercise.key,obs);
+        }
         dialog.append(analyticsLine(buckets),analyticsElement('p','Linea tratteggiata: riferimento iniziale 100.','analytics-note'),analyticsTrendTable(buckets,true));
         const toggle=analyticsButton(detail?'Nascondi esercizi':'Dettaglio esercizi',()=>{detail=!detail;expanded=null;draw();});
         toggle.className='analytics-detail-toggle';toggle.setAttribute('aria-expanded',String(detail));
@@ -1270,16 +1277,18 @@
             button.setAttribute('aria-expanded',String(expanded===e.key));
             const name=analyticsElement('span',null,'analytics-exercise-name');
             name.append(analyticsElement('small',e.dayId),analyticsElement('strong',e.name));
-            const current=e.points[e.points.length-1].score;
-            const prev=e.points.slice(0,-1).reverse().find(p=>p.score!==null)?.score;
+            const latest=lastComparisons.get(e.key);
             const stats=analyticsElement('span',null,'analytics-exercise-stats');
-            stats.append(analyticsElement('strong',current===null?'—':formatMetric(current)));
-            if(current!==null&&prev!=null){
-              const delta=current-prev;
-              const rounded=Math.round(delta*10)/10;
-              stats.append(analyticsElement('small',rounded>0?'↑ +'+formatMetric(rounded):rounded<0?'↓ '+formatMetric(rounded):'＝ stabile',rounded>0?'analytics-up':rounded<0?'analytics-down':'analytics-stable'));
-              if(rounded===0)stats.classList.add('analytics-unchanged');
-            }else stats.append(analyticsElement('small',current===null?'N/D':'—','analytics-stable'));
+            if(latest){
+              const labels={up:'↑ Migliore',equal:'＝ Stabile',down:'↓ Inferiore'};
+              const classes={up:'analytics-up',equal:'analytics-stable',down:'analytics-down'};
+              stats.append(analyticsElement('strong',labels[latest.result],classes[latest.result]));
+              stats.append(analyticsElement('small',shortDate(latest.date)));
+              if(latest.result==='equal')stats.classList.add('analytics-unchanged');
+              stats.title='Ultimo confronto valido: '+analyticsLabel(latest.date);
+            }else{
+              stats.append(analyticsElement('strong','—'),analyticsElement('small','N/D','analytics-stable'));
+            }
             button.append(name,analyticsLine(e.points,true,e.name),stats,analyticsElement('span',expanded===e.key?'⌃':'⌄','analytics-chevron'));
             row.append(button);
             if(expanded===e.key){
