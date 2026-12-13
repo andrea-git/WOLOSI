@@ -1031,12 +1031,14 @@
         seen.add(key);
         const metrics=performanceMetrics(session.exercises?.[item.id]);
         if(!metrics)continue;
-        if(!baseline.has(key))baseline.set(key,{score:metrics.score,date:session.date});
+        if(!baseline.has(key))baseline.set(key,{score:metrics.score,date:session.date,validSets:metrics.validSets});
         const base=baseline.get(key);
         const idx=weeks.indexOf(analyticsMonday(session.date));
         if(idx<0)continue;
         const entry=buckets[idx].exercises.get(key)||{name:item.name,dayId:session.dayId,base,observations:[]};
-        entry.observations.push({date:session.date,metrics,index:100*metrics.score/base.score});
+        // Normalize to the fixed baseline set count, using only performed sets.
+        const normalizedScore=metrics.e1rm*base.validSets;
+        entry.observations.push({date:session.date,metrics,normalizedScore,index:100*normalizedScore/base.score});
         buckets[idx].exercises.set(key,entry);
       }
     }
@@ -1170,7 +1172,7 @@
         const weeks=Array.from({length:4},(_,i)=>analyticsDate(start,7*i));
         const buckets=aggregatePerformance(weeks,group,catalog,sessions);
         dialog.append(analyticsLine(buckets));
-        dialog.append(analyticsElement('p','Base 100 = prima prestazione valida di ogni esercizio nello storico. Score = somma degli e1RM delle serie. Media degli indici degli esercizi svolti; N/D = nessun dato valido.','analytics-note'));
+        dialog.append(analyticsElement('p','Base 100 = prima prestazione valida nello storico. Score normalizzato al numero di serie della base, usando la media delle sole serie svolte. Media degli indici degli esercizi svolti; N/D = nessun dato valido.','analytics-note'));
         const table=analyticsElement('table');
         for(const b of buckets){
           const tr=analyticsElement('tr');
@@ -1187,8 +1189,8 @@
             for(const e of b.exercises){
               const row=analyticsElement('div',null,'analytics-detail');
               row.append(analyticsElement('strong',e.dayId+' · '+e.name+' · '+formatMetric(e.index)),
-                analyticsElement('small','Base '+analyticsLabel(e.base.date)+' · score '+formatMetric(e.base.score)));
-              for(const o of e.observations)row.append(analyticsElement('small',analyticsLabel(o.date)+' · '+o.metrics.validSets+' serie · score '+formatMetric(o.metrics.score)+' · indice '+formatMetric(o.index)));
+                analyticsElement('small','Base '+analyticsLabel(e.base.date)+' · '+e.base.validSets+' serie di riferimento · score '+formatMetric(e.base.score)));
+              for(const o of e.observations)row.append(analyticsElement('small',analyticsLabel(o.date)+' · '+o.metrics.validSets+' serie · score reale '+formatMetric(o.metrics.score)+' · normalizzato '+formatMetric(o.normalizedScore)+' · indice '+formatMetric(o.index)));
               dialog.append(row);
             }
           }
