@@ -136,6 +136,41 @@ html[data-theme="dark"] .analytics-up{color:#4ade80}html[data-theme="dark"] .ana
 .analytics-exercise-expanded .analytics-trend-table{margin-bottom:4px}
 @media(max-width:350px){.analytics-trend .analytics-exercise-button,html[data-theme="dark"] .analytics-trend .analytics-exercise-button{grid-template-columns:minmax(0,1fr) 57px 49px 9px;gap:5px}}
 
+
+/* Refined performance UI, scoped to the trend dialog. */
+.analytics-dialog.analytics-trend{padding:18px;border-radius:20px;border-color:#94a3b82a;box-shadow:0 24px 80px #0003}
+.analytics-trend .analytics-head{margin-bottom:18px}
+.analytics-trend .analytics-head h2{font-size:21px;font-weight:650;letter-spacing:-.6px}
+.analytics-trend .analytics-close{width:32px;height:32px;padding:0!important;font-size:23px!important;font-weight:400!important;line-height:1;border:0!important;background:#94a3b812!important;color:inherit!important;border-radius:50%!important;box-shadow:none!important}
+.analytics-trend .analytics-nav{margin:0 0 16px}
+.analytics-trend .analytics-nav strong{font-size:11px;font-weight:550;letter-spacing:.02em;opacity:.8}
+.analytics-trend .analytics-nav button{background:transparent!important;color:inherit!important;border:0!important;box-shadow:none!important;font-size:22px;font-weight:400;min-height:32px}
+.analytics-trend .analytics-groups{gap:4px;padding:4px;border-radius:12px;background:#94a3b810}
+.analytics-trend .analytics-groups button,html[data-theme="dark"] .analytics-trend .analytics-groups button{background:transparent!important;border:1px solid transparent!important;box-shadow:none!important;color:inherit!important;font-size:12px;font-weight:550;padding:9px 3px!important;border-radius:8px}
+.analytics-trend .analytics-groups button[aria-pressed="true"],html[data-theme="dark"] .analytics-trend .analytics-groups button[aria-pressed="true"]{background:#2563eb!important;color:white!important;border-color:transparent!important;box-shadow:none!important}
+.analytics-trend .analytics-hero{margin:22px 2px 6px}
+.analytics-trend .analytics-hero>strong{font-size:34px;font-weight:550}
+.analytics-trend .analytics-note{font-size:10px;opacity:.6}
+.analytics-trend .analytics-detail-toggle{background:#94a3b810!important;border:1px solid #94a3b826!important;color:inherit!important;box-shadow:none!important;font-weight:550;border-radius:10px}
+.analytics-trend .analytics-exercise-expanded{background:transparent;border-radius:0;padding:4px 2px 8px}
+.analytics-trend .analytics-exercise-row{border-color:#94a3b823}
+.analytics-trend .analytics-exercise-name strong{font-size:13px;font-weight:550}
+.analytics-trend .analytics-exercise-stats strong{font-weight:550}
+.analytics-set-history{font-variant-numeric:tabular-nums;margin:10px 0 0}
+.analytics-set-heading,.analytics-set-week{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.analytics-set-heading{padding:8px 0;font-size:10px;text-transform:uppercase;letter-spacing:.075em;font-weight:600;opacity:.6}
+.analytics-set-heading span:last-child{text-align:right}
+.analytics-set-week{padding:12px 0;border-top:1px solid #94a3b825;align-items:start}
+.analytics-set-week-date{font-size:12px;font-weight:500;line-height:22px;white-space:nowrap;opacity:.85}
+.analytics-set-sessions,.analytics-set-session{display:grid;gap:4px;min-width:0}
+.analytics-set-session+.analytics-set-session{padding-top:8px;border-top:1px dashed #94a3b833;margin-top:3px}
+.analytics-set-session-date{font-size:10px;opacity:.6;text-align:right}
+.analytics-set-line{display:flex;align-items:baseline;justify-content:flex-end;gap:10px;line-height:22px;white-space:nowrap}
+.analytics-set-load{font-size:13px;font-weight:600;letter-spacing:.01em}
+.analytics-set-rir{font-size:10px;opacity:.66;font-weight:500;min-width:36px;text-align:right}
+.analytics-no-sets{text-align:right;font-size:13px;opacity:.5}
+@media(max-width:350px){.analytics-dialog.analytics-trend{padding:12px}.analytics-set-line{gap:6px}.analytics-set-week-date{font-size:11px}}
+
 </style>
 </head>
 <body>
@@ -382,7 +417,7 @@ html[data-theme="dark"] .analytics-up{color:#4ade80}html[data-theme="dark"] .ana
     </div>
   </div>
 
-  <script src="./app.js?v=10.0-minimal-trends" defer></script>
+  <script src="./app.js?v=10.1-set-history" defer></script>
 <script src="./youtube-player.js?v=2-pip" defer></script>
 </body>
 </html>

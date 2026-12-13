@@ -1038,7 +1038,7 @@
         const entry=buckets[idx].exercises.get(key)||{key,name:item.name,dayId:session.dayId,base,observations:[]};
         // Normalize to the fixed baseline set count, using only performed sets.
         const normalizedScore=metrics.e1rm*base.validSets;
-        entry.observations.push({date:session.date,metrics,normalizedScore,index:100*normalizedScore/base.score});
+        entry.observations.push({date:session.date,metrics,normalizedScore,index:100*normalizedScore/base.score,sets:analyticsRecordedSets(session.exercises?.[item.id])});
         buckets[idx].exercises.set(key,entry);
       }
     }
@@ -1110,21 +1110,62 @@
         if(!compact)svg.append(analyticsSvg('text',{x:x(i),y:152,'text-anchor':'middle',fill:'currentColor','fill-opacity':.55,'font-size':9},'N/D'));
         return;
       }
-      if(i>0&&buckets[i-1].score!==null)svg.append(analyticsSvg('line',{x1:x(i-1),y1:y(buckets[i-1].score),x2:x(i),y2:y(v.score),stroke:'#60a5fa','stroke-width':compact?1.8:2.5,'stroke-linecap':'round'}));
-      const dot=analyticsSvg('circle',{cx:x(i),cy:y(v.score),r:compact?2.3:4,fill:'#60a5fa'});
+      if(i>0&&buckets[i-1].score!==null)svg.append(analyticsSvg('line',{x1:x(i-1),y1:y(buckets[i-1].score),x2:x(i),y2:y(v.score),stroke:'#60a5fa','stroke-width':compact?1.5:2,'stroke-linecap':'round'}));
+      const dot=analyticsSvg('circle',{cx:x(i),cy:y(v.score),r:compact?1.8:3.1,fill:'#60a5fa'});
       dot.append(analyticsSvg('title',{},analyticsLabel(v.week)+': '+formatMetric(v.score)));
       svg.append(dot);
     });
     return svg;
   }
 
+  function analyticsRecordedSets(log) {
+    const sets=[];
+    if(!log)return sets;
+    const loads=Array.from(log.loads||[]),reps=Array.from(log.reps||[]),rir=Array.from(log.rir||[]);
+    for(let i=0;i<Math.max(loads.length,reps.length);i++){
+      const kg=Number(String(loads[i]??'').replace(',','.')),count=Number(reps[i]);
+      if(String(loads[i]??'').trim()===''||!Number.isFinite(kg)||kg<0||!Number.isFinite(count)||count<=0)continue;
+      const raw=String(rir[i]??'').trim(),r=Number(raw);
+      sets.push({kg,reps:count,rir:raw!==''&&Number.isFinite(r)&&r>=0?r:null});
+    }
+    return sets;
+  }
+
   function analyticsExerciseTrends(buckets) {
     const entries=new Map();
     for(const bucket of buckets)for(const e of bucket.exercises){
       if(!entries.has(e.key))entries.set(e.key,{key:e.key,name:e.name,dayId:e.dayId,points:buckets.map(b=>({week:b.week,score:null}))});
-      entries.get(e.key).points[buckets.indexOf(bucket)].score=e.index;
+      const point=entries.get(e.key).points[buckets.indexOf(bucket)];
+      point.score=e.index;point.observations=e.observations;
     }
     return [...entries.values()].sort((a,b)=>a.dayId.localeCompare(b.dayId)||a.name.localeCompare(b.name));
+  }
+
+  function analyticsSetSummary(points) {
+    const list=analyticsElement('div',null,'analytics-set-history');
+    const heading=analyticsElement('div',null,'analytics-set-heading');
+    heading.append(analyticsElement('span','Settimana'),analyticsElement('span','Serie svolte'));
+    list.append(heading);
+    for(const point of points){
+      const row=analyticsElement('div',null,'analytics-set-week');
+      const date=analyticsElement('span',shortDate(point.week)+' – '+shortDate(analyticsDate(point.week,6)),'analytics-set-week-date');
+      const sessions=analyticsElement('div',null,'analytics-set-sessions');
+      const observations=(point.observations||[]).filter(o=>o.sets?.length);
+      if(!observations.length)sessions.append(analyticsElement('span','—','analytics-no-sets'));
+      for(const obs of observations){
+        const block=analyticsElement('div',null,'analytics-set-session');
+        if(observations.length>1)block.append(analyticsElement('small',shortDate(obs.date),'analytics-set-session-date'));
+        for(const set of obs.sets){
+          const line=analyticsElement('div',null,'analytics-set-line');
+          line.append(analyticsElement('span',formatMetric(set.kg)+' × '+formatMetric(set.reps),'analytics-set-load'),
+            analyticsElement('span','RIR '+(set.rir===null?'—':formatMetric(set.rir)),'analytics-set-rir'));
+          block.append(line);
+        }
+        sessions.append(block);
+      }
+      row.append(date,sessions);list.append(row);
+    }
+    return list;
   }
 
   function analyticsTrendTable(points,group=false) {
@@ -1186,7 +1227,9 @@
     const draw=()=>{
       dialog.replaceChildren();
       const head=analyticsElement('div',null,'analytics-head');
-      head.append(analyticsElement('h2',mode==='trend'?'Andamento':'Distribuzione'),analyticsButton('Chiudi',()=>dialog.close()));
+      const close=analyticsButton(mode==='trend'?'×':'Chiudi',()=>dialog.close());
+      close.setAttribute('aria-label','Chiudi');close.className='analytics-close';
+      head.append(analyticsElement('h2',mode==='trend'?'Andamento':'Distribuzione'),close);
       dialog.append(head);
       const start=mode==='trend'?analyticsDate(week,-21):week;
       const nav=analyticsElement('div',null,'analytics-nav');
@@ -1233,7 +1276,7 @@
             row.append(button);
             if(expanded===e.key){
               const panel=analyticsElement('div',null,'analytics-exercise-expanded');
-              panel.append(analyticsLine(e.points,false,e.name),analyticsTrendTable(e.points));
+              panel.append(analyticsLine(e.points,false,e.name),analyticsSetSummary(e.points));
               row.append(panel);
             }
             list.append(row);
