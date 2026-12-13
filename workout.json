@@ -51,6 +51,7 @@
         { "id": "face-pull", "name": "Face Pull al cavo", "sets": 3, "reps": "12-20", "failure": "CT" },
         { "id": "shrug-machine", "name": "Shrug Machine", "sets": 2, "reps": "10-15", "failure": "CT" },
         { "id": "chest-press-g4", "name": "Chest Press — variante diversa dal G1", "sets": 3, "reps": "10-15", "failure": "CT" },
+        { "id": "chest-fly-g4", "name": "Chest Fly Machine a leve indipendenti", "sets": 2, "reps": "12-15", "failure": "CT" },
         { "id": "curl-machine-g4", "name": "Curl Machine", "sets": 3, "reps": "10-15", "failure": "CT" },
         { "id": "triceps-extension-g4", "name": "Triceps Extension Machine", "sets": 3, "reps": "10-15", "failure": "CT" }
       ]
