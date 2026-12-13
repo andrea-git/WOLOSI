@@ -1056,7 +1056,8 @@
   }
 
   function distributionData(week,catalog,sessions,excluded) {
-    const data=analyticsGroups.map(group=>({group,planned:0,done:0}));
+    const data=analyticsGroups.map(group=>({group,planned:0,done:0,details:[]}));
+    const detailBySlot=new Map();
     const map=new Map(data.map(g=>[g.group,g]));
     const end=analyticsDate(week,6);
     const inWeek=sessions.filter(s=>s.date>=week && s.date<=end);
@@ -1070,14 +1071,27 @@
         const variants=entries.filter(e=>e.exercise.id===exercise.id);
         const logs=inWeek.filter(s=>s.dayId===day.id).flatMap(s=>variants.map(v=>s.exercises?.[v.id])).filter(l=>analyticsSetCount(l)>0);
         if(exercise.optional&&!logs.length)continue;
-        g.planned+=Number(exercise.sets)||0;
+        const planned=Number(exercise.sets)||0;
+        g.planned+=planned;
+        const detail={dayId:day.id,name:exercise.name,planned,done:0,reps:exercise.reps};
+        g.details.push(detail);
+        detailBySlot.set(exerciseSlotKey(day,exercise),detail);
       }
     }
     for(const session of inWeek) {
       const seen=new Set();
       for(const item of catalog.get(session.dayId)||[]) {
         if(seen.has(item.id))continue; seen.add(item.id);
-        map.get(item.group).done+=analyticsSetCount(session.exercises?.[item.id]);
+        const done=analyticsSetCount(session.exercises?.[item.id]);
+        const g=map.get(item.group);
+        g.done+=done;
+        const key=session.dayId+':'+item.exercise.id;
+        let detail=detailBySlot.get(key);
+        if(!detail && done){
+          detail={dayId:session.dayId,name:item.exercise.name,planned:0,done:0,reps:item.exercise.reps};
+          g.details.push(detail);detailBySlot.set(key,detail);
+        }
+        if(detail)detail.done+=done;
       }
     }
     return {data,activeDays};
@@ -1234,6 +1248,7 @@
     let week=endWeek,group='Petto',detail=false,expanded=null;
     if(mode==='trend')dialog.classList.add('analytics-trend');
     const exclusions=new Map();
+    const expandedDistribution=new Set();
     const sessions=analyticsSessions(),catalog=analyticsCatalog();
     const oldest=analyticsMonday(sessions.find(s=>hasAnyData(s))?.date||localDateISO());
     const draw=()=>{
@@ -1305,7 +1320,42 @@
         const {data,activeDays}=distributionData(week,catalog,sessions,excluded);
         dialog.append(analyticsRadar(data),analyticsElement('p','Verde: serie svolte / previste. Tratteggio: obiettivo 100%. N/A: nessuna serie prevista.','analytics-note'));
         const table=analyticsElement('table');
-        data.forEach(g=>{const tr=analyticsElement('tr');tr.append(analyticsElement('td',g.group),analyticsElement('td',g.done+' / '+g.planned),analyticsElement('td',g.planned?Math.round(g.done/g.planned*100)+'%':'N/A'));table.append(tr);});
+        data.forEach(g=>{
+          const open=expandedDistribution.has(g.group);
+          const tr=analyticsElement('tr');
+          const cell=analyticsElement('td');
+          const toggle=analyticsButton(g.group+' '+(open?'⌃':'⌄'),()=>{
+            if(open)expandedDistribution.delete(g.group);else expandedDistribution.add(g.group);
+            draw();
+          });
+          toggle.setAttribute('aria-expanded',String(open));
+          toggle.style.cssText='background:none;border:0;color:inherit;padding:0;text-align:left;font:inherit;width:100%;cursor:pointer';
+          cell.append(toggle);
+          tr.style.cursor='pointer';
+          tr.addEventListener('click',event=>{if(!toggle.contains(event.target))toggle.click();});
+          tr.append(cell,analyticsElement('td',g.done+' / '+g.planned),analyticsElement('td',g.planned?Math.round(g.done/g.planned*100)+'%':'N/A'));
+          table.append(tr);
+          if(open){
+            const detailRow=analyticsElement('tr');
+            const detailCell=analyticsElement('td');detailCell.colSpan=3;
+            const detailTable=analyticsElement('table');
+            detailTable.style.cssText='width:100%;font-size:11px;margin:6px 0 10px';
+            const head=analyticsElement('tr');
+            for(const title of ['G','Esercizio','Serie','Reps'])head.append(analyticsElement('th',title));
+            const thead=analyticsElement('thead');thead.append(head);detailTable.append(thead);
+            const body=analyticsElement('tbody');
+            for(const d of g.details){
+              const line=analyticsElement('tr');
+              line.append(analyticsElement('td',d.dayId),analyticsElement('td',d.name),analyticsElement('td',d.done+' / '+d.planned),analyticsElement('td',d.reps||'—'));
+              body.append(line);
+            }
+            const total=analyticsElement('tr');
+            const label=analyticsElement('td','Totale');label.colSpan=2;
+            total.style.fontWeight='700';
+            total.append(label,analyticsElement('td',g.done+' / '+g.planned),analyticsElement('td',''));
+            body.append(total);detailTable.append(body);detailCell.append(detailTable);detailRow.append(detailCell);table.append(detailRow);
+          }
+        });
         dialog.append(table);
         const missing=state.plan.days.filter(d=>!activeDays.has(d.id));
         if(missing.length){
