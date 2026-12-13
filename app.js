@@ -1038,7 +1038,11 @@
         const entry=buckets[idx].exercises.get(key)||{key,name:item.name,dayId:session.dayId,base,observations:[]};
         // Normalize to the fixed baseline set count, using only performed sets.
         const normalizedScore=metrics.e1rm*base.validSets;
-        entry.observations.push({date:session.date,metrics,normalizedScore,index:100*normalizedScore/base.score,sets:analyticsRecordedSets(session.exercises?.[item.id])});
+        // Match the card's previous-session lookup and qualitative comparator.
+        const previousSession=getPreviousSessions(session.dayId,session.date,1,item.id)[0];
+        const previous=performanceMetrics(previousSession?.exercises?.[item.id]);
+        const result=previous?comparePerformance(metrics,previous):null;
+        entry.observations.push({date:session.date,metrics,normalizedScore,index:100*normalizedScore/base.score,result,sets:analyticsRecordedSets(session.exercises?.[item.id])});
         buckets[idx].exercises.set(key,entry);
       }
     }
@@ -1154,6 +1158,11 @@
       if(!observations.length)sessions.append(analyticsElement('span','—','analytics-no-sets'));
       for(const obs of observations){
         const block=analyticsElement('div',null,'analytics-set-session');
+        const outcome=obs.result||'neutral';
+        const labels={up:'Prestazione migliore',equal:'Prestazione equivalente',down:'Prestazione inferiore',neutral:'Nessun confronto valido'};
+        block.dataset.performance=outcome;
+        block.title=labels[outcome];
+        block.setAttribute('aria-label',labels[outcome]);
         if(observations.length>1)block.append(analyticsElement('small',shortDate(obs.date),'analytics-set-session-date'));
         for(const set of obs.sets){
           const line=analyticsElement('div',null,'analytics-set-line');

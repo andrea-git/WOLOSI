@@ -171,6 +171,19 @@ html[data-theme="dark"] .analytics-up{color:#4ade80}html[data-theme="dark"] .ana
 .analytics-no-sets{text-align:right;font-size:13px;opacity:.5}
 @media(max-width:350px){.analytics-dialog.analytics-trend{padding:12px}.analytics-set-line{gap:6px}.analytics-set-week-date{font-size:11px}}
 
+
+/* Same qualitative comparison as exercise cards, applied to each actual session. */
+.analytics-set-session[data-performance="up"]{color:#15803d}
+.analytics-set-session[data-performance="equal"]{color:#a16207}
+.analytics-set-session[data-performance="down"]{color:#b91c1c}
+.analytics-set-session[data-performance="neutral"]{color:#64748b}
+html[data-theme="dark"] .analytics-set-session[data-performance="up"]{color:#4ade80}
+html[data-theme="dark"] .analytics-set-session[data-performance="equal"]{color:#facc15}
+html[data-theme="dark"] .analytics-set-session[data-performance="down"]{color:#f87171}
+html[data-theme="dark"] .analytics-set-session[data-performance="neutral"]{color:#94a3b8}
+.analytics-set-session[data-performance] .analytics-set-load,.analytics-set-session[data-performance] .analytics-set-rir{color:inherit!important}
+.analytics-set-session[data-performance] .analytics-set-rir{opacity:.82}
+
 </style>
 </head>
 <body>
@@ -417,7 +430,7 @@ html[data-theme="dark"] .analytics-up{color:#4ade80}html[data-theme="dark"] .ana
     </div>
   </div>
 
-  <script src="./app.js?v=10.3-no-index-column" defer></script>
+  <script src="./app.js?v=10.4-session-colors" defer></script>
 <script src="./youtube-player.js?v=2-pip" defer></script>
 </body>
 </html>
