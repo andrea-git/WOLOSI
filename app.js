@@ -607,8 +607,10 @@
     if (!day) return;
 
     updateDateButton();
-    els.dayName.textContent = day.name;
+    els.dayName.replaceChildren();
     els.exerciseList.innerHTML = '';
+    const groupTargets = new Set();
+    let previousMuscle = null;
 
     const session = getOrCreateSession(day);
     renderWorkoutTotalTimer(session);
@@ -944,6 +946,35 @@
         card.querySelectorAll('input,textarea,button:not(.history-open-btn):not(.machine-photo-open):not(.variant-nav-btn)').forEach(el => { el.disabled = true; });
       }
       card.dataset.exerciseId = effectiveId;
+      const muscle = macroGroup(exercise) || 'Altri muscoli';
+      if (previousMuscle !== null && previousMuscle !== muscle) {
+        const separator = document.createElement('hr');
+        separator.className = 'muscle-group-divider';
+        els.exerciseList.appendChild(separator);
+      }
+      previousMuscle = muscle;
+      if (!groupTargets.has(muscle)) {
+        if (groupTargets.size) {
+          const slash = document.createElement('span');
+          slash.className = 'muscle-nav-separator';
+          slash.textContent = '/';
+          slash.setAttribute('aria-hidden', 'true');
+          els.dayName.appendChild(slash);
+        }
+        groupTargets.add(muscle);
+        const link = document.createElement('button');
+        link.type = 'button';
+        link.className = 'muscle-nav-button';
+        link.textContent = muscle;
+        link.setAttribute('aria-label', 'Vai al primo esercizio: ' + muscle);
+        link.addEventListener('click', () => {
+          const sticky = document.querySelector('.session-sticky');
+          const offset = (sticky?.getBoundingClientRect().height || 0) + 10;
+          const top = window.scrollY + card.getBoundingClientRect().top - offset;
+          window.scrollTo({ top: Math.max(0, top), behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        });
+        els.dayName.appendChild(link);
+      }
       els.exerciseList.appendChild(fragment);
     }
     renderDaySummary(day, session);
