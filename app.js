@@ -1171,15 +1171,15 @@
   function analyticsTrendTable(points,group=false) {
     const table=analyticsElement('table',null,'analytics-trend-table');
     const head=analyticsElement('tr');
-    for(const title of (group?['Settimana','Indice','Esercizi']:['Settimana','Indice'])){
+    for(const title of (group?['Settimana','Esercizi']:['Settimana','Indice'])){
       head.append(analyticsElement('th',title));
     }
     const thead=analyticsElement('thead');thead.append(head);table.append(thead);
     const tbody=analyticsElement('tbody');
     for(const p of points){
       const tr=analyticsElement('tr');
-      tr.append(analyticsElement('td',shortDate(p.week)+' – '+shortDate(analyticsDate(p.week,6))),
-        analyticsElement('td',p.score===null?'—':formatMetric(p.score)));
+      tr.append(analyticsElement('td',shortDate(p.week)+' – '+shortDate(analyticsDate(p.week,6))));
+      if(!group)tr.append(analyticsElement('td',p.score===null?'—':formatMetric(p.score)));
       if(group)tr.append(analyticsElement('td',String(p.exercises.length)));
       tbody.append(tr);
     }
