@@ -1268,13 +1268,14 @@
             const name=analyticsElement('span',null,'analytics-exercise-name');
             name.append(analyticsElement('small',e.dayId),analyticsElement('strong',e.name));
             const current=e.points[e.points.length-1].score;
-            const prev=e.points[e.points.length-2]?.score;
+            const prev=e.points.slice(0,-1).reverse().find(p=>p.score!==null)?.score;
             const stats=analyticsElement('span',null,'analytics-exercise-stats');
             stats.append(analyticsElement('strong',current===null?'—':formatMetric(current)));
             if(current!==null&&prev!=null){
               const delta=current-prev;
               const rounded=Math.round(delta*10)/10;
               stats.append(analyticsElement('small',rounded>0?'↑ +'+formatMetric(rounded):rounded<0?'↓ '+formatMetric(rounded):'＝ stabile',rounded>0?'analytics-up':rounded<0?'analytics-down':'analytics-stable'));
+              if(rounded===0)stats.classList.add('analytics-unchanged');
             }else stats.append(analyticsElement('small',current===null?'N/D':'—','analytics-stable'));
             button.append(name,analyticsLine(e.points,true,e.name),stats,analyticsElement('span',expanded===e.key?'⌃':'⌄','analytics-chevron'));
             row.append(button);
