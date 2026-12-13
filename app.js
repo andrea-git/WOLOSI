@@ -137,6 +137,8 @@
 
   function wireGlobalEvents() {
     document.getElementById('shareWorkoutBtn')?.addEventListener('click', shareWorkout);
+    document.getElementById('analyticsTrendBtn').addEventListener('click',()=>openAnalytics('trend'));
+    document.getElementById('analyticsDistributionBtn').addEventListener('click',()=>openAnalytics('distribution'));
     // Native date inputs cannot disable individual historical dates.
     const dateButton = document.createElement('button');
     dateButton.type = 'button';
@@ -959,6 +961,244 @@
     'standing-multiflight':'Petto', 'lateral-raise-g5':'Deltoidi laterali', 'upright-row-g5':'Deltoidi laterali', 'hammer-curl':'Bicipiti e brachiale',
     'seated-dip':'Tricipiti',
   };
+
+
+  // Analytics are derived from the local logbook; never mutate it.
+  const analyticsGroups = ['Petto','Dorso','Spalle','Bicipiti','Tricipiti','Gambe'];
+  function macroGroup(exercise) {
+    const m = summaryMuscles[exercise.id] || '';
+    if (m === 'Petto' || m === 'Tricipiti') return m;
+    if (m.startsWith('Bicipiti')) return 'Bicipiti';
+    if (m.startsWith('Dorso') || m === 'Gran dorsale') return 'Dorso';
+    if (m.startsWith('Deltoidi') || m === 'Trapezi') return 'Spalle';
+    if (['Quadricipiti','Glutei','Femorali','Abduttori','Polpacci'].includes(m)) return 'Gambe';
+    return null;
+  }
+
+  function analyticsDate(iso, delta = 0) {
+    const d = new Date(iso + 'T12:00:00');
+    d.setDate(d.getDate() + delta);
+    return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+  }
+  function analyticsMonday(iso) {
+    return analyticsDate(iso, -((new Date(iso+'T12:00:00').getDay()+6)%7));
+  }
+  function analyticsLabel(iso) { return iso.split('-').reverse().join('/'); }
+  function analyticsElement(tag, text, cls) {
+    const e=document.createElement(tag);
+    if(text != null)e.textContent=text;
+    if(cls)e.className=cls;
+    return e;
+  }
+  function analyticsButton(text, action, disabled=false) {
+    const b=analyticsElement('button',text);
+    b.type='button'; b.disabled=disabled; b.addEventListener('click',action); return b;
+  }
+  function analyticsCatalog() {
+    const map=new Map();
+    for(const day of state.plan.days) {
+      const entries=[];
+      for(const exercise of day.exercises) {
+        const group=macroGroup(exercise);
+        if(!group)continue;
+        // Read directly: unlike slotVariants(), this never initializes overrides.
+        const base=exerciseSlotKey(day,exercise);
+        const overrides=state.store.exerciseOverrides||{};
+        const keys=[base,...(Array.isArray(overrides[base]?.variantKeys)?overrides[base].variantKeys:[])];
+        for(const key of new Set(keys)) {
+          if(key!==base && !overrides[key]?.id)continue;
+          entries.push({group,exercise,key,id:overrides[key]?.id||exercise.id,
+            name:overrides[key]?.name||exercise.name});
+        }
+      }
+      map.set(day.id,entries);
+    }
+    return map;
+  }
+  function analyticsSessions() {
+    const today=localDateISO();
+    return state.store.sessions.filter(s=>s.date<=today && state.plan.days.some(d=>d.id===s.dayId))
+      .slice().sort((a,b)=>a.date.localeCompare(b.date)||Number(a.updatedAt||0)-Number(b.updatedAt||0));
+  }
+  function aggregatePerformance(weeks,group,catalog,sessions) {
+    const buckets=weeks.map(week=>({week,comparisons:[]}));
+    const prior=new Map();
+    for(const session of sessions) {
+      const seen=new Set();
+      for(const item of catalog.get(session.dayId)||[]) {
+        const key=session.dayId+':'+item.id;
+        if(seen.has(key))continue;
+        seen.add(key);
+        const current=performanceMetrics(session.exercises?.[item.id]);
+        if(!current)continue;
+        const previous=prior.get(key);
+        const idx=weeks.indexOf(analyticsMonday(session.date));
+        if(previous && idx>=0 && item.group===group) {
+          const result=comparePerformance(current,previous.metrics);
+          buckets[idx].comparisons.push({name:item.name,dayId:session.dayId,date:session.date,
+            previousDate:previous.date,result,current,previous:previous.metrics});
+        }
+        prior.set(key,{metrics:current,date:session.date});
+      }
+    }
+    return buckets.map(b=>({...b,score:b.comparisons.length?
+      100*b.comparisons.reduce((sum,c)=>sum+({up:1,equal:0,down:-1}[c.result]),0)/b.comparisons.length:null}));
+  }
+  function distributionData(week,catalog,sessions,excluded) {
+    const data=analyticsGroups.map(group=>({group,planned:0,done:0}));
+    const map=new Map(data.map(g=>[g.group,g]));
+    const end=analyticsDate(week,6);
+    const inWeek=sessions.filter(s=>s.date>=week && s.date<=end);
+    const activeDays=new Set();
+    for(const day of state.plan.days) {
+      const entries=catalog.get(day.id)||[];
+      if(inWeek.some(s=>s.dayId===day.id && entries.some(e=>analyticsSetCount(s.exercises?.[e.id])>0))) activeDays.add(day.id);
+      if(excluded.has(day.id)&&!activeDays.has(day.id))continue;
+      for(const exercise of day.exercises) {
+        const g=map.get(macroGroup(exercise)); if(!g)continue;
+        const variants=entries.filter(e=>e.exercise.id===exercise.id);
+        const logs=inWeek.filter(s=>s.dayId===day.id).flatMap(s=>variants.map(v=>s.exercises?.[v.id])).filter(l=>analyticsSetCount(l)>0);
+        if(exercise.optional&&!logs.length)continue;
+        g.planned+=Number(exercise.sets)||0;
+      }
+    }
+    for(const session of inWeek) {
+      const seen=new Set();
+      for(const item of catalog.get(session.dayId)||[]) {
+        if(seen.has(item.id))continue; seen.add(item.id);
+        map.get(item.group).done+=analyticsSetCount(session.exercises?.[item.id]);
+      }
+    }
+    return {data,activeDays};
+  }
+  function analyticsSetCount(log) {
+    if(!log)return 0;
+    const loads=log.loads||[], reps=log.reps||[];
+    return loads.reduce((n,kg,i)=>n+(String(kg??'').trim()!=='' &&
+      Number.isFinite(Number(String(kg).replace(',','.'))) && Number(kg)>=0 &&
+      Number(reps[i])>0?1:0),0);
+  }
+  function analyticsSvg(tag,attrs={},text) {
+    const e=document.createElementNS('http://www.w3.org/2000/svg',tag);
+    for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));
+    if(text!=null)e.textContent=text;
+    return e;
+  }
+  function analyticsLine(buckets) {
+    const svg=analyticsSvg('svg',{viewBox:'0 0 340 190',role:'img','aria-label':'Indice settimanale da meno 100 a più 100'});
+    const x=i=>48+i*88, y=v=>84-v*.62;
+    for(const v of [-100,-50,0,50,100]) {
+      svg.append(analyticsSvg('line',{x1:42,y1:y(v),x2:322,y2:y(v),stroke:'currentColor','stroke-opacity':v===0?.55:.15,'stroke-dasharray':v===0?'4 3':'none'}));
+      svg.append(analyticsSvg('text',{x:35,y:y(v)+4,'text-anchor':'end',fill:'currentColor','font-size':10},v>0?'+'+v:v));
+    }
+    buckets.forEach((b,i)=>{
+      svg.append(analyticsSvg('text',{x:x(i),y:169,'text-anchor':'middle',fill:'currentColor','font-size':11},shortDate(b.week)));
+      if(b.score===null) {
+        svg.append(analyticsSvg('text',{x:x(i),y:182,'text-anchor':'middle',fill:'currentColor','font-size':9},'N/D'));return;
+      }
+      if(i>0 && buckets[i-1].score!==null)svg.append(analyticsSvg('line',{x1:x(i-1),y1:y(buckets[i-1].score),x2:x(i),y2:y(b.score),stroke:'#60a5fa','stroke-width':2.5}));
+      const dot=analyticsSvg('circle',{cx:x(i),cy:y(b.score),r:5,fill:b.score>0?'#16a34a':b.score<0?'#ef4444':'#94a3b8'});
+      dot.append(analyticsSvg('title',{},analyticsLabel(b.week)+': '+Math.round(b.score)+' ('+b.comparisons.length+' confronti)'));
+      svg.append(dot);
+    });
+    return svg;
+  }
+  function analyticsRadar(data) {
+    const svg=analyticsSvg('svg',{viewBox:'0 0 340 290',role:'img','aria-label':'Copertura muscolare rispetto al programma'});
+    const peak=Math.max(100,...data.map(g=>g.planned?100*g.done/g.planned:0));
+    const pt=(i,v)=>[170+94*v/peak*Math.sin(i*Math.PI/3),140-94*v/peak*Math.cos(i*Math.PI/3)];
+    const polygon=(values,attrs)=>analyticsSvg('polygon',{points:values.map((v,i)=>pt(i,v).join(',')).join(' '),...attrs});
+    for(const level of [.25,.5,.75,1])svg.append(polygon(data.map(()=>peak*level),{fill:'none',stroke:'currentColor','stroke-opacity':.18}));
+    data.forEach((g,i)=>{
+      const p=pt(i,peak), l=pt(i,peak*1.35);
+      svg.append(analyticsSvg('line',{x1:170,y1:140,x2:p[0],y2:p[1],stroke:'currentColor','stroke-opacity':.2}));
+      svg.append(analyticsSvg('text',{x:l[0],y:l[1]+4,'text-anchor':'middle',fill:'currentColor','font-size':12},g.group));
+    });
+    const ratios=data.map(g=>g.planned?100*g.done/g.planned:null);
+    // Missing targets are not connected to the origin: draw only available edges.
+    for(let i=0;i<data.length;i++){
+      const j=(i+1)%data.length;
+      if(ratios[i]===null||ratios[j]===null)continue;
+      for(const [values,color,dash] of [[data.map(()=>100),'#94a3b8','5 4'],[ratios,'#16a34a','none']]){
+        const a=pt(i,values[i]),b=pt(j,values[j]);
+        svg.append(analyticsSvg('line',{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:color,'stroke-width':2.5,'stroke-dasharray':dash}));
+      }
+    }
+    if(ratios.every(v=>v!==null))svg.append(polygon(ratios,{fill:'#16a34a','fill-opacity':.14,stroke:'none'}));
+    ratios.forEach((v,i)=>{if(v===null)return;const p=pt(i,v);svg.append(analyticsSvg('circle',{cx:p[0],cy:p[1],r:4,fill:'#16a34a'}));});
+    return svg;
+  }
+
+  function openAnalytics(mode) {
+    if(!state.plan?.days?.length)return;
+    document.getElementById('analyticsDialog')?.remove();
+    const dialog=analyticsElement('dialog',null,'analytics-dialog');
+    dialog.id='analyticsDialog';
+    dialog.setAttribute('aria-label',mode==='trend'?'Andamento':'Distribuzione');
+    const endWeek=analyticsMonday(localDateISO());
+    let week=endWeek,group='Petto',detail=false;
+    const exclusions=new Map();
+    const sessions=analyticsSessions(),catalog=analyticsCatalog();
+    const oldest=analyticsMonday(sessions.find(s=>hasAnyData(s))?.date||localDateISO());
+    const draw=()=>{
+      dialog.replaceChildren();
+      const head=analyticsElement('div',null,'analytics-head');
+      head.append(analyticsElement('h2',mode==='trend'?'Andamento':'Distribuzione'),analyticsButton('Chiudi',()=>dialog.close()));
+      dialog.append(head);
+      const start=mode==='trend'?analyticsDate(week,-21):week;
+      const nav=analyticsElement('div',null,'analytics-nav');
+      nav.append(analyticsButton('‹',()=>{week=analyticsDate(week,-7);draw();},start<=oldest),
+        analyticsElement('strong',analyticsLabel(start)+' – '+analyticsLabel(analyticsDate(week,6))),
+        analyticsButton('›',()=>{week=analyticsDate(week,7);draw();},week>=endWeek));
+      dialog.append(nav);
+      if(mode==='trend'){
+        const groups=analyticsElement('div',null,'analytics-groups');
+        analyticsGroups.forEach(g=>{const b=analyticsButton(g,()=>{group=g;detail=false;draw();});b.setAttribute('aria-pressed',String(g===group));groups.append(b);});
+        dialog.append(groups);
+        const weeks=Array.from({length:4},(_,i)=>analyticsDate(start,7*i));
+        const buckets=aggregatePerformance(weeks,group,catalog,sessions);
+        dialog.append(analyticsLine(buckets));
+        dialog.append(analyticsElement('p','Indice da −100 a +100: media dei confronti ↑ / = / ↓. N/D = nessun confronto valido.','analytics-note'));
+        const table=analyticsElement('table');
+        for(const b of buckets){
+          const tr=analyticsElement('tr');tr.append(analyticsElement('td',shortDate(b.week)+' – '+shortDate(analyticsDate(b.week,6))),analyticsElement('td',b.score===null?'N/D':(b.score>0?'+':'')+Math.round(b.score)),analyticsElement('td',b.comparisons.length+' confronti'));table.append(tr);
+        }
+        dialog.append(table,analyticsButton(detail?'Nascondi dettaglio esercizi':'Dettaglio esercizi',()=>{detail=!detail;draw();}));
+        if(detail){
+          for(const b of buckets){
+            dialog.append(analyticsElement('h3','Settimana '+shortDate(b.week)));
+            if(!b.comparisons.length)dialog.append(analyticsElement('p','Nessun confronto valido.','analytics-note'));
+            for(const c of b.comparisons){
+              const row=analyticsElement('div',null,'analytics-detail');
+              const symbol={up:'↑',equal:'=',down:'↓'}[c.result];
+              row.append(analyticsElement('strong',symbol+' '+c.dayId+' · '+c.name,'analytics-'+c.result),
+                analyticsElement('small',shortDate(c.previousDate)+' → '+shortDate(c.date)+' · e1RM '+formatMetric(c.previous.e1rm)+' → '+formatMetric(c.current.e1rm)+' · volume '+formatMetric(c.previous.tonnage)+' → '+formatMetric(c.current.tonnage)));
+              dialog.append(row);
+            }
+          }
+        }
+      }else{
+        const excluded=exclusions.get(week)||new Set(); exclusions.set(week,excluded);
+        const {data,activeDays}=distributionData(week,catalog,sessions,excluded);
+        dialog.append(analyticsRadar(data),analyticsElement('p','Verde: serie svolte / previste. Tratteggio: obiettivo 100%. N/A: nessuna serie prevista.','analytics-note'));
+        const table=analyticsElement('table');
+        data.forEach(g=>{const tr=analyticsElement('tr');tr.append(analyticsElement('td',g.group),analyticsElement('td',g.done+' / '+g.planned),analyticsElement('td',g.planned?Math.round(g.done/g.planned*100)+'%':'N/A'));table.append(tr);});
+        dialog.append(table);
+        const missing=state.plan.days.filter(d=>!activeDays.has(d.id));
+        if(missing.length){
+          dialog.append(analyticsElement('h3','G non eseguiti'),analyticsElement('p','Escludi volontariamente dal previsto (solo per questa consultazione).','analytics-note'));
+          for(const d of missing){
+            const label=analyticsElement('label',null,'analytics-exclude');
+            const check=analyticsElement('input');check.type='checkbox';check.checked=excluded.has(d.id);
+            check.addEventListener('change',()=>{if(check.checked)excluded.add(d.id);else excluded.delete(d.id);draw();});
+            label.append(check,document.createTextNode(d.id+' · '+d.name));dialog.append(label);
+          }
+        }
+      }
+    };
+    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+    document.body.append(dialog);draw();dialog.showModal();
+  }
 
   function calculateDaySummary(day, session) {
     const groups = new Map();

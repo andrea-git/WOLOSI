@@ -85,6 +85,29 @@ html[data-theme="dark"] .workout-finished-notice{background:#142c24;color:#86efa
 @keyframes workout-check-pop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
 @media(prefers-reduced-motion:reduce){.workout-finished-notice,.workout-finished-check{animation:none}}
 </style>
+<style>
+.analytics-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:0 0 6px}
+.analytics-actions button,.analytics-dialog button{border:1px solid #94a3b8;border-radius:8px;padding:9px 5px;background:#fff;color:#172033;font-size:12px;font-weight:800;cursor:pointer}
+.analytics-dialog{width:min(96vw,540px);max-height:88dvh;overflow:auto;border:1px solid #94a3b8;border-radius:14px;padding:14px;color:#172033;background:#fff}
+.analytics-dialog::backdrop{background:#0009}
+.analytics-dialog h2{margin:0;font-size:19px}.analytics-dialog h3{font-size:14px;margin:12px 0 5px}
+.analytics-head,.analytics-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.analytics-nav strong{font-size:12px;text-align:center}.analytics-nav button{min-width:36px;font-size:20px;padding:2px 8px}
+.analytics-dialog button:disabled{opacity:.35;cursor:default}
+.analytics-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.analytics-dialog button[aria-pressed="true"]{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
+.analytics-dialog svg{width:100%;display:block;max-height:300px;margin:8px 0}
+.analytics-dialog table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0 12px}
+.analytics-dialog td{padding:7px 3px;border-bottom:1px solid #94a3b855}.analytics-dialog td:not(:first-child){text-align:right}
+.analytics-note{font-size:12px;line-height:1.4;opacity:.8}
+.analytics-detail{display:grid;gap:4px;padding:8px 0;border-bottom:1px solid #94a3b855;font-size:12px}
+.analytics-detail small{opacity:.8;line-height:1.4}
+.analytics-up{color:#16a34a}.analytics-down{color:#dc2626}
+.analytics-exclude{display:flex;align-items:center;gap:8px;padding:7px 0;font-size:12px}
+html[data-theme="dark"] .analytics-dialog,html[data-theme="dark"] .analytics-actions button,html[data-theme="dark"] .analytics-dialog button{background:#172131;color:#f1f5f9;border-color:#35445a}
+html[data-theme="dark"] .analytics-dialog button[aria-pressed="true"]{background:#1d4ed8;color:#fff}
+html[data-theme="dark"] .analytics-up{color:#4ade80}html[data-theme="dark"] .analytics-down{color:#f87171}
+</style>
 </head>
 <body>
   <main class="app">
@@ -113,6 +136,10 @@ html[data-theme="dark"] .workout-finished-notice{background:#142c24;color:#86efa
 </details>
     <div class="session-sticky">
     <nav id="tabs" class="tabs" aria-label="Giorni allenamento"></nav>
+    <div class="analytics-actions">
+      <button id="analyticsTrendBtn" type="button">ANDAMENTO</button>
+      <button id="analyticsDistributionBtn" type="button">DISTRIBUZIONE</button>
+    </div>
     <div id="sessionDateBar" class="session-date-bar" data-mode="today">
       <div class="session-date-main">
         <div><div id="sessionDateLabel" class="session-date-label">OGGI</div><input id="dateInput" type="date" /></div>
@@ -326,7 +353,7 @@ html[data-theme="dark"] .workout-finished-notice{background:#142c24;color:#86efa
     </div>
   </div>
 
-  <script src="./app.js?v=9.6-finish-animation" defer></script>
+  <script src="./app.js?v=9.7-analytics" defer></script>
 <script src="./youtube-player.js?v=2-pip" defer></script>
 </body>
 </html>
