@@ -1021,29 +1021,31 @@
       .slice().sort((a,b)=>a.date.localeCompare(b.date)||Number(a.updatedAt||0)-Number(b.updatedAt||0));
   }
   function aggregatePerformance(weeks,group,catalog,sessions) {
-    const buckets=weeks.map(week=>({week,comparisons:[]}));
-    const prior=new Map();
+    const buckets=weeks.map(week=>({week,exercises:new Map()}));
+    const baseline=new Map();
     for(const session of sessions) {
       const seen=new Set();
       for(const item of catalog.get(session.dayId)||[]) {
         const key=session.dayId+':'+item.id;
-        if(seen.has(key))continue;
+        if(seen.has(key)||item.group!==group)continue;
         seen.add(key);
-        const current=performanceMetrics(session.exercises?.[item.id]);
-        if(!current)continue;
-        const previous=prior.get(key);
+        const metrics=performanceMetrics(session.exercises?.[item.id]);
+        if(!metrics)continue;
+        if(!baseline.has(key))baseline.set(key,{score:metrics.score,date:session.date});
+        const base=baseline.get(key);
         const idx=weeks.indexOf(analyticsMonday(session.date));
-        if(previous && idx>=0 && item.group===group) {
-          const result=comparePerformance(current,previous.metrics);
-          buckets[idx].comparisons.push({name:item.name,dayId:session.dayId,date:session.date,
-            previousDate:previous.date,result,current,previous:previous.metrics});
-        }
-        prior.set(key,{metrics:current,date:session.date});
+        if(idx<0)continue;
+        const entry=buckets[idx].exercises.get(key)||{name:item.name,dayId:session.dayId,base,observations:[]};
+        entry.observations.push({date:session.date,metrics,index:100*metrics.score/base.score});
+        buckets[idx].exercises.set(key,entry);
       }
     }
-    return buckets.map(b=>({...b,score:b.comparisons.length?
-      100*b.comparisons.reduce((sum,c)=>sum+({up:1,equal:0,down:-1}[c.result]),0)/b.comparisons.length:null}));
+    return buckets.map(b=>{
+      const exercises=[...b.exercises.values()].map(e=>({...e,index:e.observations.reduce((sum,o)=>sum+o.index,0)/e.observations.length}));
+      return {week:b.week,exercises,score:exercises.length?exercises.reduce((sum,e)=>sum+e.index,0)/exercises.length:null};
+    });
   }
+
   function distributionData(week,catalog,sessions,excluded) {
     const data=analyticsGroups.map(group=>({group,planned:0,done:0}));
     const map=new Map(data.map(g=>[g.group,g]));
@@ -1085,24 +1087,34 @@
     return e;
   }
   function analyticsLine(buckets) {
-    const svg=analyticsSvg('svg',{viewBox:'0 0 340 190',role:'img','aria-label':'Indice settimanale da meno 100 a più 100'});
-    const x=i=>48+i*88, y=v=>84-v*.62;
-    for(const v of [-100,-50,0,50,100]) {
-      svg.append(analyticsSvg('line',{x1:42,y1:y(v),x2:322,y2:y(v),stroke:'currentColor','stroke-opacity':v===0?.55:.15,'stroke-dasharray':v===0?'4 3':'none'}));
-      svg.append(analyticsSvg('text',{x:35,y:y(v)+4,'text-anchor':'end',fill:'currentColor','font-size':10},v>0?'+'+v:v));
+    const svg=analyticsSvg('svg',{viewBox:'0 0 340 190',role:'img','aria-label':'Indice settimanale di prestazione, base storica 100'});
+    const values=buckets.map(b=>b.score).filter(v=>v!==null);
+    const low=Math.min(100,...values),high=Math.max(100,...values);
+    const step=Math.max(5,Math.ceil((high-low)/20)*5);
+    const min=Math.max(0,Math.floor((low-2)/step)*step);
+    const max=Math.ceil((high+2)/step)*step;
+    const x=i=>48+i*88,y=v=>146-(v-min)/(max-min)*124;
+    const ticks=new Set([100]);
+    for(let v=min;v<=max;v+=step)ticks.add(v);
+    for(const v of [...ticks].sort((a,b)=>a-b)){
+      // Avoid overlapping tick labels when 100 is close to a grid line.
+      if(v!==100&&Math.abs(y(v)-y(100))<12)continue;
+      svg.append(analyticsSvg('line',{x1:42,y1:y(v),x2:322,y2:y(v),stroke:'currentColor','stroke-opacity':v===100?.55:.15,'stroke-dasharray':v===100?'4 3':'none'}));
+      svg.append(analyticsSvg('text',{x:35,y:y(v)+4,'text-anchor':'end',fill:'currentColor','font-size':10},v));
     }
     buckets.forEach((b,i)=>{
       svg.append(analyticsSvg('text',{x:x(i),y:169,'text-anchor':'middle',fill:'currentColor','font-size':11},shortDate(b.week)));
-      if(b.score===null) {
+      if(b.score===null){
         svg.append(analyticsSvg('text',{x:x(i),y:182,'text-anchor':'middle',fill:'currentColor','font-size':9},'N/D'));return;
       }
-      if(i>0 && buckets[i-1].score!==null)svg.append(analyticsSvg('line',{x1:x(i-1),y1:y(buckets[i-1].score),x2:x(i),y2:y(b.score),stroke:'#60a5fa','stroke-width':2.5}));
-      const dot=analyticsSvg('circle',{cx:x(i),cy:y(b.score),r:5,fill:b.score>0?'#16a34a':b.score<0?'#ef4444':'#94a3b8'});
-      dot.append(analyticsSvg('title',{},analyticsLabel(b.week)+': '+Math.round(b.score)+' ('+b.comparisons.length+' confronti)'));
+      if(i>0&&buckets[i-1].score!==null)svg.append(analyticsSvg('line',{x1:x(i-1),y1:y(buckets[i-1].score),x2:x(i),y2:y(b.score),stroke:'#60a5fa','stroke-width':2.5}));
+      const dot=analyticsSvg('circle',{cx:x(i),cy:y(b.score),r:5,fill:'#60a5fa'});
+      dot.append(analyticsSvg('title',{},analyticsLabel(b.week)+': '+formatMetric(b.score)+' ('+b.exercises.length+' esercizi)'));
       svg.append(dot);
     });
     return svg;
   }
+
   function analyticsRadar(data) {
     const svg=analyticsSvg('svg',{viewBox:'0 0 340 290',role:'img','aria-label':'Copertura muscolare rispetto al programma'});
     const peak=Math.max(100,...data.map(g=>g.planned?100*g.done/g.planned:0));
@@ -1158,21 +1170,25 @@
         const weeks=Array.from({length:4},(_,i)=>analyticsDate(start,7*i));
         const buckets=aggregatePerformance(weeks,group,catalog,sessions);
         dialog.append(analyticsLine(buckets));
-        dialog.append(analyticsElement('p','Indice da −100 a +100: media dei confronti ↑ / = / ↓. N/D = nessun confronto valido.','analytics-note'));
+        dialog.append(analyticsElement('p','Base 100 = prima prestazione valida di ogni esercizio nello storico. Score = somma degli e1RM delle serie. Media degli indici degli esercizi svolti; N/D = nessun dato valido.','analytics-note'));
         const table=analyticsElement('table');
         for(const b of buckets){
-          const tr=analyticsElement('tr');tr.append(analyticsElement('td',shortDate(b.week)+' – '+shortDate(analyticsDate(b.week,6))),analyticsElement('td',b.score===null?'N/D':(b.score>0?'+':'')+Math.round(b.score)),analyticsElement('td',b.comparisons.length+' confronti'));table.append(tr);
+          const tr=analyticsElement('tr');
+          tr.append(analyticsElement('td',shortDate(b.week)+' – '+shortDate(analyticsDate(b.week,6))),
+            analyticsElement('td',b.score===null?'N/D':formatMetric(b.score)),
+            analyticsElement('td',b.exercises.length+' esercizi'));
+          table.append(tr);
         }
         dialog.append(table,analyticsButton(detail?'Nascondi dettaglio esercizi':'Dettaglio esercizi',()=>{detail=!detail;draw();}));
         if(detail){
           for(const b of buckets){
             dialog.append(analyticsElement('h3','Settimana '+shortDate(b.week)));
-            if(!b.comparisons.length)dialog.append(analyticsElement('p','Nessun confronto valido.','analytics-note'));
-            for(const c of b.comparisons){
+            if(!b.exercises.length)dialog.append(analyticsElement('p','Nessun dato valido.','analytics-note'));
+            for(const e of b.exercises){
               const row=analyticsElement('div',null,'analytics-detail');
-              const symbol={up:'↑',equal:'=',down:'↓'}[c.result];
-              row.append(analyticsElement('strong',symbol+' '+c.dayId+' · '+c.name,'analytics-'+c.result),
-                analyticsElement('small',shortDate(c.previousDate)+' → '+shortDate(c.date)+' · e1RM '+formatMetric(c.previous.e1rm)+' → '+formatMetric(c.current.e1rm)+' · volume '+formatMetric(c.previous.tonnage)+' → '+formatMetric(c.current.tonnage)));
+              row.append(analyticsElement('strong',e.dayId+' · '+e.name+' · '+formatMetric(e.index)),
+                analyticsElement('small','Base '+analyticsLabel(e.base.date)+' · score '+formatMetric(e.base.score)));
+              for(const o of e.observations)row.append(analyticsElement('small',analyticsLabel(o.date)+' · '+o.metrics.validSets+' serie · score '+formatMetric(o.metrics.score)+' · indice '+formatMetric(o.index)));
               dialog.append(row);
             }
           }
@@ -2564,38 +2580,29 @@
     return true;
   }
 
+  // One scoring formula shared by cards and historical analytics.
+  function setPerformanceScore(kg, reps, rir) {
+    const load=Number(String(kg ?? '').replace(',','.'));
+    const count=Number(reps);
+    if(!Number.isFinite(load)||!Number.isFinite(count)||load<=0||count<=0)return null;
+    const raw=String(rir ?? '').trim();
+    const r=raw===''?0:Number(raw);
+    return load*(1+(count+(Number.isFinite(r)&&r>=0?r:0))/30);
+  }
+
   function performanceMetrics(log) {
     if (!log) return null;
-
-    const loads = Array.from(log.loads || []);
-    const reps = Array.from(log.reps || []);
-    const rir = Array.from(log.rir || []);
-    const count = Math.max(loads.length, reps.length, Number(log.setCount) || 0);
-
-    let tonnage = 0;
-    const e1rms = [];
-
-    for (let i = 0; i < count; i += 1) {
-      const load = Number(String(loads[i] ?? '').replace(',', '.'));
-      const repCount = Number(reps[i]);
-      if (!(load > 0) || !(repCount > 0)) continue;
-
-      const rirRaw = String(rir[i] ?? '').trim();
-      const rirValue = rirRaw === '' ? null : Number(rirRaw);
-      const effectiveReps = repCount + (
-        rirValue !== null && Number.isFinite(rirValue) && rirValue >= 0 ? rirValue : 0
-      );
-
-      tonnage += load * repCount;
-      e1rms.push(load * (1 + effectiveReps / 30));
+    const loads=Array.from(log.loads||[]), reps=Array.from(log.reps||[]), rir=Array.from(log.rir||[]);
+    const count=Math.max(loads.length,reps.length,Number(log.setCount)||0);
+    let tonnage=0,score=0,validSets=0;
+    for(let i=0;i<count;i++){
+      const value=setPerformanceScore(loads[i],reps[i],rir[i]);
+      if(value===null)continue;
+      score+=value;validSets++;
+      tonnage+=Number(String(loads[i]).replace(',','.'))*Number(reps[i]);
     }
-
-    if (!e1rms.length || tonnage <= 0) return null;
-
-    return {
-      tonnage,
-      e1rm: e1rms.reduce((sum, value) => sum + value, 0) / e1rms.length,
-    };
+    if(!validSets||tonnage<=0)return null;
+    return {tonnage,e1rm:score/validSets,score,validSets};
   }
 
   function comparePerformance(current, previous) {
