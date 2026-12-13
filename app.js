@@ -972,8 +972,8 @@
     const m = summaryMuscles[exercise.id] || '';
     if (m === 'Petto' || m === 'Tricipiti') return m;
     if (m.startsWith('Bicipiti')) return 'Bicipiti';
-    if (m.startsWith('Dorso') || m === 'Gran dorsale') return 'Dorso';
-    if (m.startsWith('Deltoidi') || m === 'Trapezi') return 'Spalle';
+    if (m.startsWith('Dorso') || m === 'Gran dorsale' || m === 'Trapezi') return 'Dorso';
+    if (m.startsWith('Deltoidi')) return 'Spalle';
     if (['Quadricipiti','Glutei','Femorali','Abduttori','Polpacci'].includes(m)) return 'Gambe';
     return null;
   }
