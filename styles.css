@@ -1483,5 +1483,5 @@ html[data-theme="dark"] .discard-sync-btn { color:#fda4af; border-color:#804052;
 .session-date-bar .muscle-nav-button { appearance:none; border:0; background:transparent; color:inherit; font:inherit; font-size:12px; font-weight:700; padding:4px 0; cursor:pointer; min-height:24px; }
 .session-date-bar .muscle-nav-button:hover { text-decoration:underline; text-underline-offset:3px; }
 .muscle-nav-separator { opacity:.45; font-size:11px; }
-.muscle-group-divider { width:100%; margin:4px 0; border:0; border-top:1px solid #94a3b8; opacity:.65; }
-html[data-theme="dark"] .muscle-group-divider { border-top-color:var(--dark-line,#475569); opacity:1; }
+.exercise-list > .muscle-group-divider { display:block; grid-column:1 / -1; width:100%; min-height:1px; height:1px; margin:5px 0; padding:0; border:0; background:#94a3b8; }
+html[data-theme="dark"] .exercise-list > .muscle-group-divider { background:#77869b; }

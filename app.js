@@ -424,6 +424,13 @@
     return null;
   }
 
+  function scrollBelowSessionBar(element, behavior = 'auto') {
+    const sticky = document.querySelector('.session-sticky');
+    const height = sticky?.getBoundingClientRect().height || 0;
+    const top = window.scrollY + element.getBoundingClientRect().top - height - 12;
+    window.scrollTo({ top: Math.max(0, top), behavior });
+  }
+
   function scrollToStartupTarget() {
     const target = state.startupTarget;
     state.startupTarget = null;
@@ -435,13 +442,17 @@
       if (target.exerciseId) {
         const card = Array.from(document.querySelectorAll('.exercise-card'))
           .find((item) => item.dataset.exerciseId === target.exerciseId);
-        element = card?.querySelector(`tbody tr[data-set-index="${target.setIndex}"]`) || card;
+        // Keep the exercise heading visible when the first set is pending.
+        // For resumed exercises, position the actual unfinished set below the sticky bar.
+        element = target.setIndex > 0
+          ? card?.querySelector(`tbody tr[data-set-index="${target.setIndex}"]`) || card
+          : card;
       }
 
       if (!element) element = els.exerciseList.querySelector('.exercise-card');
       if (!element) return;
 
-      element.scrollIntoView({ behavior: 'auto', block: 'center' });
+      scrollBelowSessionBar(element);
     });
   }
 
@@ -948,8 +959,10 @@
       card.dataset.exerciseId = effectiveId;
       const muscle = macroGroup(exercise) || 'Altri muscoli';
       if (previousMuscle !== null && previousMuscle !== muscle) {
-        const separator = document.createElement('hr');
+        const separator = document.createElement('div');
         separator.className = 'muscle-group-divider';
+        separator.setAttribute('role', 'separator');
+        separator.setAttribute('aria-orientation', 'horizontal');
         els.exerciseList.appendChild(separator);
       }
       previousMuscle = muscle;
@@ -968,10 +981,7 @@
         link.textContent = muscle;
         link.setAttribute('aria-label', 'Vai al primo esercizio: ' + muscle);
         link.addEventListener('click', () => {
-          const sticky = document.querySelector('.session-sticky');
-          const offset = (sticky?.getBoundingClientRect().height || 0) + 10;
-          const top = window.scrollY + card.getBoundingClientRect().top - offset;
-          window.scrollTo({ top: Math.max(0, top), behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+          scrollBelowSessionBar(card, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
         });
         els.dayName.appendChild(link);
       }
