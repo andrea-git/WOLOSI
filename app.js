@@ -12,6 +12,7 @@
     referenceDate: localDateISO(),
     referenceDayId: null,
     unlockedHistory: null,
+    historicalVariantViews: new Map(),
     store: loadLocalStore(),
     cloudBusy: false,
     syncReady: false,
@@ -615,7 +616,9 @@
       const fragment = els.template.content.cloneNode(true);
       const card = fragment.querySelector('.exercise-card');
       fragment.querySelector('.today-head span').textContent = isHistorical() ? shortDate(state.date) : 'Oggi';
-      const variant = selectedVariant(day, exercise, session);
+      const variant = historyLocked()
+        ? slotVariants(day, exercise).find(v => v.key === state.historicalVariantViews.get(sessionKey() + ':' + exerciseSlotKey(day, exercise))) || selectedVariant(day, exercise, session)
+        : selectedVariant(day, exercise, session);
       const slotKey = variant.key;
       const override = variant.override;
       const effectiveId = variant.id;
@@ -938,7 +941,7 @@
       }
 
       if (historyLocked()) {
-        card.querySelectorAll('input,textarea,button:not(.history-open-btn):not(.machine-photo-open)').forEach(el => { el.disabled = true; });
+        card.querySelectorAll('input,textarea,button:not(.history-open-btn):not(.machine-photo-open):not(.variant-nav-btn)').forEach(el => { el.disabled = true; });
       }
       card.dataset.exerciseId = effectiveId;
       els.exerciseList.appendChild(fragment);
@@ -1807,13 +1810,26 @@
       b.addEventListener('click', action);
       return b;
     }
-    const step = delta => { if (!historyLocked()) selectSlotVariant(session, base, variants[(index + delta + variants.length) % variants.length]); };
+    const step = delta => {
+      const variant = variants[(index + delta + variants.length) % variants.length];
+      if (historyLocked()) {
+        state.historicalVariantViews.set(sessionKey() + ':' + base, variant.key);
+        renderExercises();
+      } else {
+        selectSlotVariant(session, base, variant);
+      }
+    };
+    function navigationButton(label, title, delta) {
+      const b = button(label, title, () => step(delta));
+      b.classList.add('variant-nav-btn');
+      return b;
+    }
     if (variants.length > 1) {
-      bar.append(button('‹', 'Variante precedente', () => step(-1)));
+      bar.append(navigationButton('‹', 'Variante precedente', -1));
       const label = document.createElement('span');
       label.style.cssText = 'flex:1;text-align:center;font-size:12px;font-weight:700;color:#475569';
       label.textContent = (index === 0 ? 'Originale' : 'Variante ' + index) + ' · ' + (index + 1) + '/' + variants.length;
-      bar.append(label, button('›', 'Variante successiva', () => step(1)));
+      bar.append(label, navigationButton('›', 'Variante successiva', 1));
       let start = null;
       bar.addEventListener('touchstart', e => { const t = e.touches[0]; start = { x:t.clientX, y:t.clientY }; }, {passive:true});
       bar.addEventListener('touchend', e => {
