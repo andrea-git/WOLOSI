@@ -1243,12 +1243,7 @@
         dialog.append(groups);
         const weeks=Array.from({length:4},(_,i)=>analyticsDate(start,7*i));
         const buckets=aggregatePerformance(weeks,group,catalog,sessions);
-        const latest=buckets[buckets.length-1];
-        const hero=analyticsElement('div',null,'analytics-hero');
-        const heroLabel=analyticsElement('div',null,'analytics-hero-label');
-        heroLabel.append(analyticsElement('span',group),analyticsElement('small','Settimana '+shortDate(latest.week)));
-        hero.append(heroLabel,analyticsElement('strong',latest.score===null?'—':formatMetric(latest.score)));
-        dialog.append(hero,analyticsLine(buckets),analyticsElement('p','Linea tratteggiata: riferimento iniziale 100.','analytics-note'),analyticsTrendTable(buckets,true));
+        dialog.append(analyticsLine(buckets),analyticsElement('p','Linea tratteggiata: riferimento iniziale 100.','analytics-note'),analyticsTrendTable(buckets,true));
         const toggle=analyticsButton(detail?'Nascondi esercizi':'Dettaglio esercizi',()=>{detail=!detail;expanded=null;draw();});
         toggle.className='analytics-detail-toggle';toggle.setAttribute('aria-expanded',String(detail));
         dialog.append(toggle);
