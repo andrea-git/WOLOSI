@@ -1940,7 +1940,16 @@
       }, {passive:true});
     }
     bar.append(button('+ Variante', 'Aggiungi variante', () => {
-      const name = window.prompt('Nome della variante:');
+      const sourceName = String(current.override?.name || exercise.name || '').trim() || exercise.name;
+      const baseName = sourceName.replace(/\s+— Variante \d+$/i, '').trim();
+      const names = new Set(variants.map(v => String(v.override?.name || exercise.name || '').trim().toLowerCase()));
+      let number = variants.length;
+      let suggestedName = baseName + ' — Variante ' + number;
+      while (names.has(suggestedName.toLowerCase()) || hasDuplicateEffectiveId(day, null, sanitizeExerciseId(suggestedName))) {
+        number++;
+        suggestedName = baseName + ' — Variante ' + number;
+      }
+      const name = window.prompt('Nome della variante:', suggestedName);
       if (!name?.trim()) return;
       const suggested = sanitizeExerciseId(name);
       const raw = window.prompt('ID univoco della variante:', suggested);
