@@ -1624,6 +1624,7 @@
       display.textContent = formatStopwatch(stopwatchElapsedMs());
       goBtn.disabled = state.stopwatch.running;
       pauseBtn.disabled = !state.stopwatch.running;
+      resetBtn.disabled = historyLocked() || stopwatchElapsedMs() < 1000;
     };
 
     goBtn.addEventListener('click', () => {
@@ -1644,6 +1645,7 @@
     });
 
     resetBtn.addEventListener('click', () => {
+      if (historyLocked() || stopwatchElapsedMs() < 1000) return;
       state.stopwatch.elapsedMs = 0;
       state.stopwatch.startedAt = Date.now();
       state.stopwatch.running = true;
@@ -1690,6 +1692,7 @@
       if (display) display.textContent = text;
       if (goBtn) goBtn.disabled = state.stopwatch.running;
       if (pauseBtn) pauseBtn.disabled = !state.stopwatch.running;
+      if (resetBtn) resetBtn.disabled = historyLocked() || text === '00:00';
     });
   }
 
