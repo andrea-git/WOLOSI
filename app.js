@@ -630,7 +630,7 @@
       const card = fragment.querySelector('.exercise-card');
       fragment.querySelector('.today-head span').textContent = isHistorical() ? shortDate(state.date) : 'Oggi';
       const variant = historyLocked()
-        ? slotVariants(day, exercise).find(v => v.key === state.historicalVariantViews.get(sessionKey() + ':' + exerciseSlotKey(day, exercise))) || selectedVariant(day, exercise, session)
+        ? availableSlotVariants(day, exercise, session).find(v => v.key === state.historicalVariantViews.get(sessionKey() + ':' + exerciseSlotKey(day, exercise))) || selectedVariant(day, exercise, session)
         : selectedVariant(day, exercise, session);
       const slotKey = variant.key;
       const override = variant.override;
@@ -1868,13 +1868,20 @@
     return hasExerciseSeriesData(normalized) || !!String(normalized.notes || '').trim();
   }
 
+  // Archived variants remain in the catalog for statistics and historical sessions.
+  function availableSlotVariants(day, exercise, session) {
+    return slotVariants(day, exercise).filter(v => !v.override.archived ||
+      ((session?.date || state.date) !== localDateISO() && hasVariantLog(session?.exercises?.[v.id])));
+  }
+
   function selectedVariant(day, exercise, session) {
-    const variants = slotVariants(day, exercise);
+    const variants = availableSlotVariants(day, exercise, session);
     const base = variants[0].key;
     function choice(s, requireData) {
-      const selected = variants.find(v => v.key === s?.variantSelections?.[base]);
+      const eligible = requireData ? variants.filter(v => !v.override.archived) : variants;
+      const selected = eligible.find(v => v.key === s?.variantSelections?.[base]);
       if (selected && (!requireData || hasVariantLog(s?.exercises?.[selected.id]))) return selected;
-      return variants.find(v => hasVariantLog(s?.exercises?.[v.id]));
+      return eligible.find(v => hasVariantLog(s?.exercises?.[v.id]));
     }
     const current = choice(session, false);
     if (current) return current;
@@ -1895,7 +1902,8 @@
   }
 
   function setupVariantCarousel(card, day, exercise, session, current) {
-    const variants = slotVariants(day, exercise);
+    const allVariants = slotVariants(day, exercise);
+    const variants = availableSlotVariants(day, exercise, session);
     const base = variants[0].key;
     const index = variants.findIndex(v => v.key === current.key);
     const bar = document.createElement('div');
@@ -1928,7 +1936,7 @@
       bar.append(navigationButton('‹', 'Variante precedente', -1));
       const label = document.createElement('span');
       label.style.cssText = 'flex:1;text-align:center;font-size:12px;font-weight:700;color:#475569';
-      label.textContent = (index === 0 ? 'Originale' : 'Variante ' + index) + ' · ' + (index + 1) + '/' + variants.length;
+      label.textContent = (index === 0 ? 'Originale' : 'Variante ' + index) + (current.override.archived ? ' · Archiviata' : '') + ' · ' + (index + 1) + '/' + variants.length;
       bar.append(label, navigationButton('›', 'Variante successiva', 1));
       let start = null;
       bar.addEventListener('touchstart', e => { const t = e.touches[0]; start = { x:t.clientX, y:t.clientY }; }, {passive:true});
@@ -1942,8 +1950,8 @@
     bar.append(button('+ Variante', 'Aggiungi variante', () => {
       const sourceName = String(current.override?.name || exercise.name || '').trim() || exercise.name;
       const baseName = sourceName.replace(/\s+— Variante \d+$/i, '').trim();
-      const names = new Set(variants.map(v => String(v.override?.name || exercise.name || '').trim().toLowerCase()));
-      let number = variants.length;
+      const names = new Set(allVariants.map(v => String(v.override?.name || exercise.name || '').trim().toLowerCase()));
+      let number = allVariants.length;
       let suggestedName = baseName + ' — Variante ' + number;
       while (names.has(suggestedName.toLowerCase()) || hasDuplicateEffectiveId(day, null, sanitizeExerciseId(suggestedName))) {
         number++;
@@ -1962,9 +1970,36 @@
       const key = base + ':variant:' + Date.now().toString(36) + Math.random().toString(36).slice(2,8);
       const overrides = ensureOverridesStore();
       overrides[key] = { id, name: name.trim() };
-      overrides[base] = { ...(overrides[base] || {}), variantKeys: [...variants.slice(1).map(v => v.key), key] };
+      overrides[base] = { ...(overrides[base] || {}), variantKeys: [...allVariants.slice(1).map(v => v.key), key] };
       selectSlotVariant(session, base, { key, id });
     }));
+    if (current.key !== base && !current.override.archived) {
+      const remove = button('', 'Elimina variante', () => {
+        if (historyLocked()) return;
+        const recorded = [session, ...(state.store.sessions || []), ...(state.syncBase?.sessions || [])]
+          .some(s => s?.dayId === day.id && (hasVariantLog(s.exercises?.[current.id]) || !!s.exercises?.[current.id]?.performanceEvaluation));
+        const name = current.override.name || exercise.name;
+        const message = recorded
+          ? 'Archiviare "' + name + '"? Le registrazioni storiche verranno conservate.'
+          : 'Eliminare definitivamente "' + name + '"?';
+        if (!window.confirm(message)) return;
+        const overrides = ensureOverridesStore();
+        if (recorded) {
+          overrides[current.key] = { ...overrides[current.key], archived: true };
+        } else {
+          overrides[base] = { ...(overrides[base] || {}), variantKeys: allVariants.slice(1).filter(v => v.key !== current.key).map(v => v.key) };
+          delete overrides[current.key];
+        }
+        state.historicalVariantViews.delete(sessionKey() + ':' + base);
+        selectSlotVariant(session, base, allVariants[0]);
+      });
+      remove.title = 'Elimina o archivia variante';
+      remove.classList.add('variant-remove-btn');
+      remove.style.color = '#dc2626';
+      remove.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V3h8v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg>';
+      remove.disabled = historyLocked();
+      bar.append(remove);
+    }
     card.prepend(bar);
   }
 
