@@ -1949,13 +1949,14 @@
     }
     bar.append(button('+ Variante', 'Aggiungi variante', () => {
       const sourceName = String(current.override?.name || exercise.name || '').trim() || exercise.name;
-      const baseName = sourceName.replace(/\s+— Variante \d+$/i, '').trim();
+      const suffix = sourceName.match(/\s+(?:— Variante\s+)?(\d+)$/i);
+      const baseName = suffix ? sourceName.slice(0, suffix.index).trim() : sourceName;
       const names = new Set(allVariants.map(v => String(v.override?.name || exercise.name || '').trim().toLowerCase()));
-      let number = allVariants.length;
-      let suggestedName = baseName + ' — Variante ' + number;
+      let number = suffix ? Math.max(2, Number(suffix[1]) + 1) : 2;
+      let suggestedName = baseName + ' ' + number;
       while (names.has(suggestedName.toLowerCase()) || hasDuplicateEffectiveId(day, null, sanitizeExerciseId(suggestedName))) {
         number++;
-        suggestedName = baseName + ' — Variante ' + number;
+        suggestedName = baseName + ' ' + number;
       }
       const name = window.prompt('Nome della variante:', suggestedName);
       if (!name?.trim()) return;
