@@ -151,10 +151,10 @@
     updateDateButton();
     dateButton.addEventListener('click', openDatePicker);
     document.getElementById('historyUnlockBtn').addEventListener('click', () => {
-      if (!isHistorical()) return;
+      if (!canLockSession()) return;
       if (state.unlockedHistory === sessionKey()) state.unlockedHistory = null;
       else {
-        if (!confirm('Modificare lo storico ' + state.activeDayId + ' del ' + state.date.split('-').reverse().join('/') + '?')) return;
+        if (!confirm('Modificare ' + (isHistorical() ? 'lo storico ' : 'la sessione conclusa ') + state.activeDayId + ' del ' + state.date.split('-').reverse().join('/') + '?')) return;
         state.unlockedHistory = sessionKey();
       }
       renderExercises();
@@ -487,16 +487,21 @@
 
   function sessionKey() { return state.activeDayId + ':' + state.date; }
   function isHistorical() { return state.date !== localDateISO(); }
-  function historyLocked() { return isHistorical() && state.unlockedHistory !== sessionKey(); }
+  function canLockSession() {
+    return isHistorical() || !!state.store.sessions.find(s => s.id === sessionKey())?.workoutTimer?.endedAt;
+  }
+  function historyLocked() { return canLockSession() && state.unlockedHistory !== sessionKey(); }
 
   function updateDateButton() {
     const historical = isHistorical();
+    const lockable = canLockSession();
     const locked = historyLocked();
     const bar = document.getElementById('sessionDateBar');
-    bar.dataset.mode = historical ? (locked ? 'history' : 'unlocked') : 'today';
-    document.getElementById('sessionDateLabel').textContent = (historical ? (locked ? 'STORICO · SOLA LETTURA' : 'STORICO · MODIFICA ABILITATA') : 'OGGI') + ' · ' + state.activeDayId;
+    bar.dataset.mode = lockable ? (locked ? 'history' : 'unlocked') : 'today';
+    const label = historical ? 'STORICO' : 'OGGI';
+    document.getElementById('sessionDateLabel').textContent = label + (lockable ? (locked ? ' · SOLA LETTURA' : ' · MODIFICA ABILITATA') : '') + ' · ' + state.activeDayId;
     const unlock = document.getElementById('historyUnlockBtn');
-    unlock.hidden = !historical;
+    unlock.hidden = !lockable;
     unlock.textContent = locked ? 'Sblocca modifica' : 'Blocca modifica';
     document.getElementById('goTodayBtn').hidden = !historical;
     els.dateInput.textContent = state.date.split('-').reverse().join('/') + ' ▾';
@@ -1500,7 +1505,12 @@
     };
     session.updatedAt = Math.max(Date.now(), Number(session.updatedAt || 0) + 1);
     upsertSession(session);
-    renderWorkoutTotalTimer(session);
+    if (timer.endedAt && !isHistorical()) {
+      state.unlockedHistory = null;
+      renderExercises();
+    } else {
+      renderWorkoutTotalTimer(session);
+    }
   }
 
   function workoutElapsedMs(timer, now = Date.now()) {
@@ -1547,8 +1557,12 @@
       pausedAt: null,
     };
     session.updatedAt = Math.max(Date.now(), Number(session.updatedAt || 0) + 1);
+    state.unlockedHistory = null;
+    for (const key of state.historicalVariantViews.keys()) {
+      if (key.startsWith(sessionKey() + ':')) state.historicalVariantViews.delete(key);
+    }
     upsertSession(session);
-    renderWorkoutTotalTimer(session);
+    renderExercises();
     showWorkoutFinished(session.workoutTimer.durationMs);
   }
 
@@ -1622,13 +1636,13 @@
     const updateLocal = () => {
       if (!display) return;
       display.textContent = formatStopwatch(stopwatchElapsedMs());
-      goBtn.disabled = state.stopwatch.running;
-      pauseBtn.disabled = !state.stopwatch.running;
+      goBtn.disabled = historyLocked() || state.stopwatch.running;
+      pauseBtn.disabled = historyLocked() || !state.stopwatch.running;
       resetBtn.disabled = historyLocked() || stopwatchElapsedMs() < 1000;
     };
 
     goBtn.addEventListener('click', () => {
-      if (state.stopwatch.running) return;
+      if (historyLocked() || state.stopwatch.running) return;
       state.stopwatch.startedAt = Date.now();
       state.stopwatch.running = true;
       ensureStopwatchInterval();
@@ -1636,7 +1650,7 @@
     });
 
     pauseBtn.addEventListener('click', () => {
-      if (!state.stopwatch.running) return;
+      if (historyLocked() || !state.stopwatch.running) return;
       state.stopwatch.elapsedMs = stopwatchElapsedMs();
       state.stopwatch.startedAt = null;
       state.stopwatch.running = false;
@@ -1690,8 +1704,8 @@
       const resetBtn = wrap.querySelector('.stopwatch-reset');
 
       if (display) display.textContent = text;
-      if (goBtn) goBtn.disabled = state.stopwatch.running;
-      if (pauseBtn) pauseBtn.disabled = !state.stopwatch.running;
+      if (goBtn) goBtn.disabled = historyLocked() || state.stopwatch.running;
+      if (pauseBtn) pauseBtn.disabled = historyLocked() || !state.stopwatch.running;
       if (resetBtn) resetBtn.disabled = historyLocked() || text === '00:00';
     });
   }
