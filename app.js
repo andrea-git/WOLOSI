@@ -162,22 +162,7 @@
     document.getElementById('goTodayBtn').addEventListener('click', () => {
       if (!state.plan?.days?.length) return;
       state.unlockedHistory = null;
-      const today = localDateISO();
-      const todaysSessions = state.store.sessions
-        .filter(s => s.date === today &&
-          state.plan.days.some(d => d.id === s.dayId) &&
-          (hasAnyData(s) || s.workoutTimer?.startedAt))
-        .sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0));
-      const current = todaysSessions.find(s => s.workoutTimer?.startedAt && !s.workoutTimer.endedAt)
-        || todaysSessions[0];
-      if (current) {
-        state.activeDayId = current.dayId;
-        state.date = today;
-        const day = state.plan.days.find(d => d.id === current.dayId);
-        state.startupTarget = { dayId: day.id, ...(firstIncompleteSet(day, current) || { exerciseId: null, setIndex: 0 }) };
-      } else {
-        selectStartupPosition();
-      }
+      selectStartupPosition();
       state.referenceDate = state.date;
       state.referenceDayId = state.activeDayId;
       render();
@@ -336,69 +321,32 @@
   function selectStartupPosition() {
     if (!state.plan?.days?.length) return;
 
-    const dayIndexById = new Map(state.plan.days.map((day, index) => [day.id, index]));
-    const usedSessions = state.store.sessions
-      .filter((session) => dayIndexById.has(session.dayId) && hasAnyData(session))
-      .sort((a, b) => {
-        const dateCompare = String(b.date || '').localeCompare(String(a.date || ''));
-        if (dateCompare !== 0) return dateCompare;
-        return Number(b.updatedAt || 0) - Number(a.updatedAt || 0);
-      });
-
-    const latest = usedSessions[0];
-
-    if (!latest) {
-      state.activeDayId = state.plan.days[0].id;
-      state.date = localDateISO();
-      state.startupTarget = { dayId: state.activeDayId, exerciseId: null, setIndex: 0 };
-      return;
-    }
-
-    const latestDay = state.plan.days[dayIndexById.get(latest.dayId)];
     const today = localDateISO();
-
-    // Any workout from a previous date is considered closed, even if some
-    // fields (for example RIR) were intentionally left blank.
-    if (String(latest.date || '') < today) {
-      const latestDayIndex = dayIndexById.get(latest.dayId);
-      const nextDayIndex = latestDayIndex + 1;
-
-      if (nextDayIndex < state.plan.days.length) {
-        const nextDay = state.plan.days[nextDayIndex];
-        state.activeDayId = nextDay.id;
-        state.date = today;
-        state.startupTarget = { dayId: nextDay.id, exerciseId: null, setIndex: 0 };
-        return;
-      }
-
-      state.activeDayId = state.plan.days[0].id;
+    const dayIndexById = new Map(state.plan.days.map((day, index) => [day.id, index]));
+    const todaysSessions = state.store.sessions
+      .filter(s => s.date === today && dayIndexById.has(s.dayId) &&
+        (hasAnyData(s) || s.workoutTimer?.startedAt))
+      .sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0));
+    // Stay on a workout recorded today, even after END or all sets are filled.
+    const current = todaysSessions.find(s => s.workoutTimer?.startedAt && !s.workoutTimer.endedAt)
+      || todaysSessions[0];
+    if (current) {
+      const day = state.plan.days[dayIndexById.get(current.dayId)];
+      const incomplete = current.workoutTimer?.endedAt ? null : firstIncompleteSet(day, current);
+      state.activeDayId = day.id;
       state.date = today;
-      state.startupTarget = { dayId: state.activeDayId, exerciseId: null, setIndex: 0 };
+      state.startupTarget = { dayId: day.id, ...(incomplete || { exerciseId: null, setIndex: 0 }) };
       return;
     }
 
-    const incomplete = firstIncompleteSet(latestDay, latest);
-
-    if (incomplete) {
-      state.activeDayId = latestDay.id;
-      state.date = latest.date;
-      state.startupTarget = { dayId: latestDay.id, ...incomplete };
-      return;
-    }
-
-    const latestDayIndex = dayIndexById.get(latest.dayId);
-    const nextDayIndex = latestDayIndex + 1;
-
-    if (nextDayIndex < state.plan.days.length) {
-      const nextDay = state.plan.days[nextDayIndex];
-      state.activeDayId = nextDay.id;
-      state.date = localDateISO();
-      state.startupTarget = { dayId: nextDay.id, exerciseId: null, setIndex: 0 };
-      return;
-    }
-
-    state.activeDayId = state.plan.days[0].id;
-    state.date = localDateISO();
+    // Only advance to the next training day when nothing has been recorded today.
+    const latest = state.store.sessions
+      .filter(s => dayIndexById.has(s.dayId) && s.date < today && hasAnyData(s))
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)) ||
+        Number(b.updatedAt || 0) - Number(a.updatedAt || 0))[0];
+    const nextIndex = latest ? (dayIndexById.get(latest.dayId) + 1) % state.plan.days.length : 0;
+    state.activeDayId = state.plan.days[nextIndex].id;
+    state.date = today;
     state.startupTarget = { dayId: state.activeDayId, exerciseId: null, setIndex: 0 };
   }
 
