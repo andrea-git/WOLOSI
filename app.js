@@ -1267,27 +1267,6 @@
         for(let w=oldest;w<start;w=analyticsDate(w,7))historicalWeeks.push(w);
         const history=aggregatePerformance([...historicalWeeks,...weeks],group,catalog,sessions);
         const buckets=history.slice(-weeks.length);
-        const trends=analyticsExerciseTrends(buckets);
-        const available=new Set(trends.map(e=>e.dayId));
-        const days=analyticsElement('nav',null,'analytics-days');
-        days.setAttribute('aria-label','Vai agli esercizi della giornata');
-        dialog.style.paddingTop='0';
-        head.style.paddingTop='12px';
-        Object.assign(days.style,{position:'sticky',top:'0',zIndex:'3',display:'flex',
-          gap:'4px',padding:'6px 0',background:'inherit'});
-        for(const day of state.plan.days){
-          const button=analyticsButton(day.id,()=>{
-            if(!detail){detail=true;draw();}
-            const row=Array.from(dialog.querySelectorAll('.analytics-exercise-row')).find(el=>el.dataset.day===day.id);
-            if(!row)return;
-            const bar=dialog.querySelector('.analytics-days');
-            dialog.scrollTop+=row.getBoundingClientRect().top-dialog.getBoundingClientRect().top
-              -dialog.clientTop-bar.offsetHeight;
-          },!available.has(day.id));
-          button.style.flex='1 1 0';
-          days.append(button);
-        }
-        dialog.prepend(days);
         const lastComparisons=new Map();
         for(const bucket of history)for(const exercise of bucket.exercises)for(const obs of exercise.observations){
           if(['up','equal','down'].includes(obs.result))lastComparisons.set(exercise.key,obs);
@@ -1298,6 +1277,7 @@
         dialog.append(toggle);
         if(detail){
           const list=analyticsElement('div',null,'analytics-exercise-list');
+          const trends=analyticsExerciseTrends(buckets);
           if(!trends.length)list.append(analyticsElement('p','Nessun esercizio nel periodo.','analytics-note'));
           for(const e of trends){
             const row=analyticsElement('div',null,'analytics-exercise-row');
@@ -1325,7 +1305,6 @@
               panel.append(analyticsLine(e.points,false,e.name),analyticsSetSummary(e.points));
               row.append(panel);
             }
-            row.dataset.day=e.dayId;
             list.append(row);
           }
           dialog.append(list);
