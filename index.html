@@ -189,21 +189,6 @@ html[data-theme="dark"] .analytics-set-session[data-performance="neutral"]{color
 .analytics-trend .analytics-exercise-stats.analytics-unchanged strong,.analytics-trend .analytics-exercise-stats.analytics-unchanged small{color:#a16207!important;opacity:1}
 html[data-theme="dark"] .analytics-trend .analytics-exercise-stats.analytics-unchanged strong,html[data-theme="dark"] .analytics-trend .analytics-exercise-stats.analytics-unchanged small{color:#facc15!important}
 </style>
-<style>
-#exerciseList{gap:0;min-width:0;grid-template-columns:minmax(0,1fr)}
-.wo-columns,.wo-row>summary{display:grid;grid-template-columns:minmax(0,1fr) 21% 13% 19% 12px;gap:4px;align-items:center;text-align:center;padding:8px 6px;font-size:clamp(11px,3vw,14px);line-height:1.32;overflow-wrap:anywhere}
-.wo-columns{margin-top:12px;background:#64748b22;border-radius:8px 8px 0 0;font-weight:600;font-size:12px}
-.wo-columns strong,.wo-row>summary strong{text-align:left;font-size:clamp(13px,3.4vw,16px)}
-.wo-row{min-width:0;border-bottom:1px solid #94a3b855}
-.wo-row>summary{cursor:pointer;min-height:48px;list-style:none;font-variant-numeric:tabular-nums}
-.wo-row>summary::-webkit-details-marker{display:none}
-.wo-row>summary::after{content:'＋';font-weight:bold}
-.wo-row[open]>summary::after{content:'−'}
-.wo-row[open]>summary,.wo-row>summary:hover{background:#3b82f619}
-.wo-done{color:#166534;background:#bbf7d0;border-radius:5px;padding:3px 0}
-.wo-row[open]{padding-bottom:8px}
-#exerciseList .day-summary{margin-top:16px}
-</style>
 </head>
 <body>
   <main class="app">
@@ -450,7 +435,7 @@ html[data-theme="dark"] .analytics-trend .analytics-exercise-stats.analytics-unc
     </div>
   </div>
 
-  <script src="./app.js?v=10.14-table" defer></script>
+  <script src="./app.js?v=10.13-sticky-days" defer></script>
 <script src="./youtube-player.js?v=2-pip" defer></script>
 </body>
 </html>
