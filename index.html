@@ -47,7 +47,8 @@ html[data-theme="dark"] .youtube-panel,html[data-theme="dark"] .yt-form button,h
 </style>
 <style>
 .session-sticky{position:sticky;top:0;z-index:12;background:#e5e7eb;padding-bottom:5px}
-.session-sticky .tabs{position:static}
+.session-sticky #tabs{position:static;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:0 0 6px;background:transparent}
+.session-sticky #tabs button{min-width:0;padding:7px 0;font-size:14px}
 .session-date-bar{border:2px solid #15803d;border-radius:10px;padding:7px 10px;background:#f0fdf4;color:#166534}
 .app{--session-border:#15803d}
 .app:has(#sessionDateBar[data-mode="unlocked"]){--session-border:#ea580c}
@@ -214,13 +215,13 @@ html[data-theme="dark"] .analytics-trend .analytics-exercise-stats.analytics-unc
   <div id="ytResults"></div>
   <div id="ytFrame" hidden></div>
 </details>
-    <div class="session-sticky">
-    <nav id="tabs" class="tabs" aria-label="Giorni allenamento"></nav>
     <div class="analytics-actions">
       <button id="analyticsTrendBtn" type="button">ANDAMENTO</button>
       <button id="analyticsDistributionBtn" type="button">DISTRIBUZIONE</button>
     </div>
+    <div class="session-sticky">
     <div id="sessionDateBar" class="session-date-bar" data-mode="today">
+      <nav id="tabs" class="tabs" aria-label="Giorni allenamento"></nav>
       <div class="session-date-main">
         <div><div id="sessionDateLabel" class="session-date-label">OGGI</div><input id="dateInput" type="date" /></div>
         <div class="session-date-actions">
@@ -434,7 +435,7 @@ html[data-theme="dark"] .analytics-trend .analytics-exercise-stats.analytics-unc
     </div>
   </div>
 
-  <script src="./app.js?v=10.12-startup-today" defer></script>
+  <script src="./app.js?v=10.13-sticky-days" defer></script>
 <script src="./youtube-player.js?v=2-pip" defer></script>
 </body>
 </html>
