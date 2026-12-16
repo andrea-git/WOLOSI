@@ -390,14 +390,16 @@
       if (target.exerciseId) {
         const card = Array.from(document.querySelectorAll('.exercise-card'))
           .find((item) => item.dataset.exerciseId === target.exerciseId);
+        const row = card?.closest('details');
+        if (row && target.setIndex > 0) row.open = true;
         // Keep the exercise heading visible when the first set is pending.
         // For resumed exercises, position the actual unfinished set below the sticky bar.
         element = target.setIndex > 0
           ? card?.querySelector(`tbody tr[data-set-index="${target.setIndex}"]`) || card
-          : card;
+          : row || card;
       }
 
-      if (!element) element = els.exerciseList.querySelector('.exercise-card');
+      if (!element) element = els.exerciseList.querySelector('.wo-row, .exercise-card');
       if (!element) return;
 
       scrollBelowSessionBar(element);
@@ -565,6 +567,7 @@
     }
   }
 
+  const openExerciseRows = new Set();
   function renderExercises() {
     if (!state.plan) return;
     const day = state.plan.days.find((d) => d.id === state.activeDayId);
@@ -911,13 +914,42 @@
       }
       card.dataset.exerciseId = effectiveId;
       const muscle = macroGroup(exercise) || 'Altri muscoli';
-      if (previousMuscle !== null && previousMuscle !== muscle) {
-        const separator = document.createElement('div');
-        separator.className = 'muscle-group-divider';
-        separator.setAttribute('role', 'separator');
-        separator.setAttribute('aria-orientation', 'horizontal');
-        els.exerciseList.appendChild(separator);
+      if (previousMuscle !== muscle) {
+        const heading = document.createElement('div');
+        heading.className = 'wo-columns';
+        heading.innerHTML = '<strong></strong><span>Schema</span><span>Serie</span><span>Prec. 1ª</span>';
+        heading.firstChild.textContent = muscle;
+        els.exerciseList.append(heading);
       }
+      const row = document.createElement('details');
+      row.className = 'wo-row';
+      const rowKey = JSON.stringify([day.id, state.date, exerciseSlotKey(day, exercise)]);
+      row.open = openExerciseRows.has(rowKey);
+      const summary = document.createElement('summary');
+      summary.innerHTML = '<strong></strong><span></span><b></b><span></span>';
+      const [name, plan, progress, last] = summary.children;
+      name.textContent = displayName;
+      plan.textContent = exercise.sets + '×' + exercise.reps + (exercise.failure ? ' '+exercise.failure : '') + (exercise.optional ? ' (fac.)' : '');
+      last.textContent = [prev1.loads?.[0],prev1.reps?.[0]].filter(v=>String(v??'').trim()).join('×') || '—';
+      last.title = 'Prima serie precedente' + (previous[0] ? ' · '+shortDate(previous[0].date) : '');
+      const updateRow = () => {
+        const log = normalizeExerciseLog(session.exercises[effectiveId],exercise.sets);
+        let done = 0;
+        for(let n=0;n<log.setCount;n++){
+          if(String(log.loads?.[n]??'').trim() && Number(log.reps?.[n])>0) done++;
+        }
+        progress.textContent = done + '/' + log.setCount;
+        progress.classList.toggle('wo-done',done>0 && done===log.setCount);
+      };
+      updateRow();
+      row.addEventListener('toggle',()=>{
+        if(!row.isConnected)return;
+        if(row.open) openExerciseRows.add(rowKey);
+        else openExerciseRows.delete(rowKey);
+        updateRow();
+      });
+      row.addEventListener('input',updateRow);
+      row.append(summary);
       previousMuscle = muscle;
       if (!groupTargets.has(muscle)) {
         if (groupTargets.size) {
@@ -934,11 +966,12 @@
         link.textContent = muscle;
         link.setAttribute('aria-label', 'Vai al primo esercizio: ' + muscle);
         link.addEventListener('click', () => {
-          scrollBelowSessionBar(card, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
+          scrollBelowSessionBar(row, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
         });
         els.dayName.appendChild(link);
       }
-      els.exerciseList.appendChild(fragment);
+      row.append(fragment);
+      els.exerciseList.append(row);
     }
     renderDaySummary(day, session);
   }
