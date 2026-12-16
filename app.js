@@ -231,6 +231,13 @@
 
     els.workoutStartBtn.addEventListener('click', startWorkoutTimer);
     els.workoutEndBtn.addEventListener('click', endWorkoutTimer);
+    const reset = document.createElement('button');
+    reset.id = 'resetTodayBtn';
+    reset.type = 'button';
+    reset.hidden = true;
+    reset.style.cssText = 'width:100%;margin:0 0 10px;padding:10px;border:1px solid #ef4444;border-radius:8px;background:#ef444415;color:inherit;font-weight:700;cursor:pointer';
+    reset.addEventListener('click', resetTodayWorkout);
+    els.workoutStartBtn.parentElement.after(reset);
     els.workoutPauseBtn?.addEventListener('click', toggleWorkoutPause);
   }
 
@@ -1487,6 +1494,30 @@
     renderWorkoutTotalTimer(session);
   }
 
+  function resetTodayWorkout() {
+    const id = sessionKey();
+    const session = state.store.sessions.find(s => s.id === id);
+    if (state.cloudBusy || isHistorical() || !session?.workoutTimer?.endedAt) return;
+    const date = state.date.split('-').reverse().join('/');
+    if (!window.confirm('Ripristinare ' + state.activeDayId + ' del ' + date + '?\n\n' +
+      'Cancellerai serie registrate, carichi, ripetizioni, RIR, note e valutazioni di oggi per questo G. I cronometri torneranno a zero e la scheda resterà aperta fino al prossimo END.\n\n' +
+      'Storico e impostazioni restano invariati. Confermi il ripristino?')) return;
+    if (isHistorical() || sessionKey() !== id) return;
+    const fresh = { ...session, exercises: {}, updatedAt: Math.max(Date.now(), Number(session.updatedAt || 0) + 1) };
+    delete fresh.workoutTimer;
+    state.unlockedHistory = null;
+    state.referenceDate = state.date;
+    state.referenceDayId = state.activeDayId;
+    for (const key of state.historicalVariantViews.keys()) {
+      if (key.startsWith(id + ':')) state.historicalVariantViews.delete(key);
+    }
+    Object.assign(state.stopwatch, { running:false, startedAt:null, elapsedMs:0 });
+    clearStopwatchIntervalIfIdle();
+    document.querySelector('.workout-finished-notice')?.remove();
+    upsertSession(fresh);
+    render();
+  }
+
   function endWorkoutTimer() {
     if (historyLocked() || !state.plan) return;
     const day = state.plan.days.find((d) => d.id === state.activeDayId);
@@ -2567,6 +2598,12 @@
   }
 
   function updateSyncUI() {
+    const reset = document.getElementById('resetTodayBtn');
+    if (reset) {
+      reset.hidden = isHistorical() || !canLockSession();
+      reset.disabled = state.cloudBusy;
+      reset.textContent = 'Ripristina ' + state.activeDayId + ' di oggi';
+    }
     const pending = pendingSync();
     const dirty = hasPending(pending);
     const button = document.getElementById('manualSyncBtn');
