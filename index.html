@@ -261,10 +261,13 @@ html[data-theme=dark] #exerciseList :is(.add-set-btn,.history-open-btn){backgrou
 @media(max-width:365px){#exerciseList .exercise-actions button{padding:4px;font-size:10px}#exerciseList .history-main{font-size:10px}}
 </style>
 <style>
-.app .manual-sync-row{margin-bottom:5px;align-items:flex-end}
-.app .manual-sync-row + .date-row{margin-top:0}
-.app .sync-action-stack{gap:5px}
-.app .sync-action-stack button,#shareWorkoutBtn{box-sizing:border-box;width:132px;height:36px;margin:0;padding:0 6px;justify-content:center;text-align:center;flex-shrink:0}
+.app .manual-sync-row{display:block;margin:4px 0 10px}
+.app .sync-messages:has(>[hidden]+[hidden]){display:none}
+.app .sync-messages{margin-bottom:7px;overflow-wrap:anywhere}
+.app .sync-messages [hidden]{display:none!important}
+.app .sync-action-stack{display:grid;grid-template-columns:1.2fr .85fr 1fr;gap:6px}
+.app .sync-action-stack button{box-sizing:border-box;min-width:0;width:100%;height:36px;margin:0;padding:0 2px;justify-content:center;text-align:center;white-space:nowrap;font-size:clamp(10px,3vw,12px)}
+@media(max-width:350px){#shareWorkoutBtn svg{width:13px}}
 </style>
 </head>
 <body>
@@ -310,7 +313,7 @@ html[data-theme=dark] #exerciseList :is(.add-set-btn,.history-open-btn){backgrou
     </div>
     </div>
     <div class="manual-sync-row">
-      <div style="min-width:0;flex:1">
+      <div class="sync-messages">
         <span id="daySyncStatus" class="sync-status" role="status">Verifica cloud…</span>
         <div id="syncWarning" class="sync-status" data-mode="working" role="status" style="white-space:pre-line;overflow-wrap:anywhere" hidden>
           <span id="syncWarningText"></span>
@@ -319,13 +322,8 @@ html[data-theme=dark] #exerciseList :is(.add-set-btn,.history-open-btn){backgrou
       <div class="sync-action-stack">
         <button id="manualSyncBtn" class="manual-sync-btn" type="button" disabled>↥ SINCRONIZZA</button>
         <button id="discardSyncBtn" class="manual-sync-btn discard-sync-btn" type="button" disabled>DISCARD</button>
+        <button id="shareWorkoutBtn" type="button" class="copy-last-btn" title="Condividi scheda del giorno su WhatsApp" aria-label="Condividi scheda del giorno su WhatsApp" style="display:inline-flex;align-items:center;gap:6px;min-height:34px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M5 13v7h14v-7"/></svg>Condividi</button>
       </div>
-    </div>
-
-    <div class="date-row">
-      <span>Scheda</span>
-      <button id="shareWorkoutBtn" type="button" class="copy-last-btn" title="Condividi scheda del giorno su WhatsApp" aria-label="Condividi scheda del giorno su WhatsApp" style="display:inline-flex;align-items:center;gap:6px;min-height:34px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M5 13v7h14v-7"/></svg>Condividi</button>
-
     </div>
 
     <div class="workout-total-start-row" aria-label="Avvio cronometro totale workout">
