@@ -189,6 +189,67 @@ html[data-theme="dark"] .analytics-set-session[data-performance="neutral"]{color
 .analytics-trend .analytics-exercise-stats.analytics-unchanged strong,.analytics-trend .analytics-exercise-stats.analytics-unchanged small{color:#a16207!important;opacity:1}
 html[data-theme="dark"] .analytics-trend .analytics-exercise-stats.analytics-unchanged strong,html[data-theme="dark"] .analytics-trend .analytics-exercise-stats.analytics-unchanged small{color:#facc15!important}
 </style>
+<style>
+/* Workout card */
+#exerciseList{grid-template-columns:minmax(0,1fr)}
+#exerciseList .exercise-card:not(.day-summary){min-width:0;padding:12px 9px;border-width:1px;--rule:#94a3b840;--tint:#8294ae16;--accent:#15803d}
+html[data-theme=dark] .app #exerciseList .exercise-card:not(.day-summary){background:#192435!important;--accent:#86efac}
+#exerciseList .variant-carousel:not(:has(.variant-nav-btn)){float:right;margin:0 0 4px 6px!important}
+#exerciseList .variant-carousel button{font-size:11px;padding:6px 8px!important;min-height:28px}
+#exerciseList .exercise-title-block{margin:0 3px 10px}
+#exerciseList .exercise-name{font-size:18px;line-height:1.2;overflow-wrap:anywhere}
+#exerciseList .exercise-meta{margin-top:3px}
+#exerciseList .exercise-head-row{clear:both;grid-template-columns:minmax(0,1fr) 27%;gap:9px;margin:0 3px;align-items:start}
+#exerciseList .exercise-machine-block{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+#exerciseList .machine-adjustments{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#exerciseList .machine-field{display:grid;gap:3px;font-size:9px;min-width:0;line-height:1.2;text-transform:uppercase}
+#exerciseList .machine-input{width:100%;margin:0;padding:3px 8px;height:28px;min-height:0!important;font-size:13px;border-radius:6px}
+#exerciseList .machine-photo-area{margin:0}
+#exerciseList .machine-photo-box,#exerciseList .machine-photo-open,#exerciseList .machine-photo-thumb{min-height:0;height:74px;width:100%;object-fit:cover}
+#exerciseList .exercise-static-note:empty{display:none!important}
+#exerciseList .exercise-id-row{display:flex;align-items:center;justify-content:space-between;margin:6px 3px 10px;gap:6px}
+#exerciseList .exercise-id-display{min-width:0;gap:2px}
+#exerciseList .exercise-id-value{font:500 12px system-ui;overflow-wrap:anywhere}
+#exerciseList .card-tools summary{display:grid;place-items:center;list-style:none;border:1px solid var(--rule);border-radius:7px;background:var(--tint);width:34px;height:29px;margin-left:auto;cursor:pointer}
+.card-tools summary::-webkit-details-marker{display:none}
+#exerciseList .exercise-id-actions{margin-top:5px;justify-content:flex-end;align-items:center}
+#exerciseList .machine-photo-controls{margin:0}
+#exerciseList .machine-photo-controls button[hidden]{display:none}
+#exerciseList .exercise-recording-head{border-top:1px solid var(--rule);padding:10px 0;margin:0;gap:3px;display:flex;align-items:center;justify-content:space-between}
+#exerciseList .exercise-section-label{font-size:14px;font-weight:700;text-transform:none;letter-spacing:0}
+#exerciseList .exercise-actions{display:flex;gap:5px}
+#exerciseList .exercise-actions button{font-size:11px;min-height:27px;padding:4px 7px}
+#exerciseList .grid-wrap{margin:0;border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+#exerciseList .load-grid{margin:0;min-width:0}
+#exerciseList .load-grid :is(th,td){padding:3px 2px;border-radius:0;border-right:1px solid var(--rule);font-size:11px}
+#exerciseList .load-grid :is(th,td):first-child{width:12%}
+#exerciseList .load-grid :is(th,td):nth-child(2){width:53%;padding-inline:4px}
+#exerciseList .load-grid :is(th,td):nth-child(n+3){width:17.5%;overflow-wrap:anywhere}
+#exerciseList .today-head>span{color:var(--accent);font-size:12px}
+#exerciseList .set-labels,#exerciseList .today-set{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#exerciseList .set-labels{border-top:1px solid var(--rule);padding-top:2px;margin-top:2px;font-size:9px}
+#exerciseList .today-set label{display:block;min-width:0;margin:0}
+#exerciseList .today-set label>span{display:none}
+#exerciseList .today-set input{width:100%;min-width:0;min-height:0!important;height:27px;padding:1px;margin:0;font-size:14px!important;font-weight:500;border-radius:6px}
+#exerciseList .today-set input:focus{outline:2px solid var(--accent);outline-offset:-1px}
+#exerciseList .load-grid td:first-child div{display:inline;font-size:13px}
+#exerciseList .load-grid .clear-set-btn{display:inline-block!important;width:16px!important;height:24px!important;font-size:14px!important;background:transparent!important;border:none!important;margin:0!important}
+#exerciseList .history-main{font-size:11px;font-weight:500;white-space:normal;line-height:1.1}
+#exerciseList .history-rir{font-size:9px;line-height:1}
+#exerciseList .history-stack{gap:1px}
+#exerciseList .load-grid .performance-indicator{width:16px;height:16px;min-width:0;min-height:0;font-size:10px;padding:0;margin:0}
+#exerciseList .table-actions-row{display:grid;grid-template-columns:1fr auto;gap:10px;margin:10px 0;padding:0;border:0}
+#exerciseList .set-row-controls{grid-area:1/1;justify-self:start;display:flex;gap:7px;margin:0}
+#exerciseList .history-open-btn{grid-area:1/2;width:36px}
+#exerciseList .set-row-controls button,#exerciseList .history-open-btn{min-height:31px;height:31px;font-size:12px;padding:4px 10px}
+#exerciseList .stopwatch{grid-area:2/1/3/3;display:grid;grid-template-columns:1fr repeat(3,14%);gap:9px;align-items:center;padding:8px 10px;width:100%;border-radius:10px;border:1px solid var(--rule);background:var(--tint)}
+#exerciseList .stopwatch-display{font-size:20px;text-align:left;border-right:1px solid var(--rule);font-variant-numeric:tabular-nums}
+#exerciseList .stopwatch button{min-width:0;width:100%;height:30px;min-height:0;padding:0;font-size:16px}
+#exerciseList .stopwatch .stopwatch-go{background:#299655!important;color:white!important}
+#exerciseList .notes{height:40px;min-height:40px!important;margin-top:4px;padding:6px}
+html[data-theme=dark] #exerciseList :is(.add-set-btn,.history-open-btn){background:#163e32!important;color:#a7f3c1!important;border-color:#326950!important}
+@media(max-width:365px){#exerciseList .exercise-section-label{font-size:12px}#exerciseList .exercise-actions button{padding:4px;font-size:10px}#exerciseList .history-main{font-size:10px}}
+</style>
 </head>
 <body>
   <main class="app">
@@ -285,16 +346,7 @@ html[data-theme="dark"] .analytics-trend .analytics-exercise-stats.analytics-unc
                 <input class="machine-input" data-machine-adjustment="seat" type="text" placeholder="—" autocomplete="off">
               </label>
             </div>
-            <div class="exercise-id-row">
-              <div class="exercise-id-display">
-                <span class="exercise-id-label">ID</span>
-                <code class="exercise-id-value"></code>
-              </div>
-              <div class="exercise-id-actions">
-                <button type="button" class="edit-name-btn">Modifica nome</button>
-                <button type="button" class="edit-id-btn">Modifica ID</button>
-              </div>
-            </div>
+            
           </div>
           <div class="exercise-static-note"></div>
         </div>
@@ -307,15 +359,24 @@ html[data-theme="dark"] .analytics-trend .analytics-exercise-stats.analytics-unc
               </button>
               <button type="button" class="machine-photo-add">+ Foto</button>
             </div>
-            <div class="machine-photo-controls">
-              <button type="button" class="machine-photo-change" aria-label="Cambia foto" title="Cambia foto" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="3"/></svg></button>
-              <button type="button" class="machine-photo-remove" aria-label="Rimuovi foto" title="Rimuovi foto" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 14H7L6 7m4 4v6m4-6v6"/></svg></button>
-            </div>
             <input class="machine-photo-file" type="file" accept="image/*" hidden>
           </div>
         </div>
       </div>
-      <div class="exercise-recording-head">
+      <div class="exercise-id-row">
+              <div class="exercise-id-display">
+                <span class="exercise-id-label">ID</span>
+                <code class="exercise-id-value"></code>
+              </div>
+              <details class="card-tools"><summary aria-label="Modifica esercizio e foto" title="Modifica esercizio e foto"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21l5-1L21 7l-4-4L4 16zM14 6l4 4"/></svg></summary><div class="exercise-id-actions">
+                <button type="button" class="edit-name-btn">Modifica nome</button>
+                <button type="button" class="edit-id-btn">Modifica ID</button>
+              <div class="machine-photo-controls">
+              <button type="button" class="machine-photo-change" aria-label="Cambia foto" title="Cambia foto" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="3"/></svg></button>
+              <button type="button" class="machine-photo-remove" aria-label="Rimuovi foto" title="Rimuovi foto" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 14H7L6 7m4 4v6m4-6v6"/></svg></button>
+            </div>
+            </div></details>
+            </div><div class="exercise-recording-head">
         <span class="exercise-section-label">Registrazione</span>
           <div class="exercise-actions">
             <button type="button" class="copy-last-btn" title="Copia ultimo workout">Copia ultimo</button>
@@ -329,7 +390,7 @@ html[data-theme="dark"] .analytics-trend .analytics-exercise-stats.analytics-unc
               <th>Serie</th>
               <th class="today-head">
                 <span>Oggi</span>
-                <button type="button" class="performance-indicator performance-trigger current-performance-indicator" title="Valuta la prestazione">?</button>
+                <button type="button" class="performance-indicator performance-trigger current-performance-indicator" title="Valuta la prestazione">?</button><div class="set-labels"><b>KG</b><b>RIP</b><b>RIR</b></div>
               </th>
               <th class="prev-date-1">
                 <span class="history-date-label">—</span>
