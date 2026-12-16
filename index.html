@@ -198,7 +198,7 @@ html[data-theme=dark] .app #exerciseList .exercise-card:not(.day-summary){backgr
 #exerciseList .variant-carousel button{font-size:11px;padding:6px 8px!important;min-height:28px}
 #exerciseList .exercise-title-block{margin:0 3px 10px}
 #exerciseList .exercise-name{font-size:18px;line-height:1.2;overflow-wrap:anywhere}
-#exerciseList .exercise-meta{margin-top:3px}
+#exerciseList .exercise-meta{margin:0;color:var(--accent)!important;font-size:clamp(16px,4.6vw,18px);font-weight:800;line-height:1.2;min-width:0;overflow-wrap:anywhere;text-wrap:balance}
 #exerciseList .exercise-head-row{clear:both;grid-template-columns:minmax(0,1fr) 27%;gap:9px;margin:0 3px;align-items:start}
 #exerciseList .exercise-machine-block{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
 #exerciseList .machine-adjustments{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -226,7 +226,7 @@ html[data-theme=dark] .app #exerciseList .exercise-card:not(.day-summary){backgr
 #exerciseList .machine-photo-controls{margin:0}
 #exerciseList .machine-photo-controls button[hidden]{display:none}
 #exerciseList .exercise-recording-head{border-top:1px solid var(--rule);padding:10px 0;margin:0;gap:3px;display:flex;align-items:center;justify-content:space-between}
-#exerciseList .exercise-section-label{font-size:14px;font-weight:700;text-transform:none;letter-spacing:0}
+#exerciseList .exercise-recording-head .exercise-actions{flex-shrink:0}
 #exerciseList .exercise-actions{display:flex;gap:5px}
 #exerciseList .exercise-actions button{font-size:11px;min-height:27px;padding:4px 7px}
 #exerciseList .grid-wrap{margin:0;border:1px solid var(--rule);border-radius:8px;overflow:hidden}
@@ -258,7 +258,7 @@ html[data-theme=dark] .app #exerciseList .exercise-card:not(.day-summary){backgr
 #exerciseList .stopwatch .stopwatch-go{background:#299655!important;color:white!important}
 #exerciseList .notes{height:40px;min-height:40px!important;margin-top:4px;padding:6px}
 html[data-theme=dark] #exerciseList :is(.add-set-btn,.history-open-btn){background:#163e32!important;color:#a7f3c1!important;border-color:#326950!important}
-@media(max-width:365px){#exerciseList .exercise-section-label{font-size:12px}#exerciseList .exercise-actions button{padding:4px;font-size:10px}#exerciseList .history-main{font-size:10px}}
+@media(max-width:365px){#exerciseList .exercise-actions button{padding:4px;font-size:10px}#exerciseList .history-main{font-size:10px}}
 </style>
 </head>
 <body>
@@ -351,7 +351,6 @@ html[data-theme=dark] #exerciseList :is(.add-set-btn,.history-open-btn){backgrou
             </div></div></details>
       <header class="exercise-title-block">
         <h2 class="exercise-name"></h2>
-        <div class="exercise-meta"></div>
       </header>
       <div class="exercise-head-row">
         <div class="exercise-head">
@@ -385,7 +384,7 @@ html[data-theme=dark] #exerciseList :is(.add-set-btn,.history-open-btn){backgrou
         </div>
       </div>
       <div class="exercise-recording-head">
-        <span class="exercise-section-label">Registrazione</span>
+        <span class="exercise-meta"></span>
           <div class="exercise-actions">
             <button type="button" class="copy-last-btn" title="Copia ultimo workout">Copia ultimo</button>
             <button type="button" class="clear-today-btn" title="Pulisci i campi di oggi">Pulisci</button>
