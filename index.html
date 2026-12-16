@@ -207,7 +207,13 @@ html[data-theme=dark] .app #exerciseList .exercise-card:not(.day-summary){backgr
 #exerciseList .machine-photo-area{margin:0}
 #exerciseList .machine-photo-box,#exerciseList .machine-photo-open,#exerciseList .machine-photo-thumb{min-height:0;height:74px;width:100%;object-fit:cover}
 #exerciseList .exercise-static-note:empty{display:none!important}
-#exerciseList .exercise-id-row{display:flex;align-items:center;justify-content:space-between;margin:6px 3px 10px;gap:6px}
+#exerciseList .card-tools:not([open]){float:right;margin:0 0 4px 6px}
+#exerciseList .card-tools[open]{clear:both;margin:0 3px 10px;padding:6px;background:var(--tint);border-radius:8px}
+#exerciseList .card-tools[open] summary{float:right;margin-left:6px}
+#exerciseList .exercise-id-row{display:block;min-width:0}
+#exerciseList .card-tools .exercise-id-actions{clear:both;justify-content:flex-start;padding-top:5px}
+#exerciseList .exercise-head-row{margin-bottom:10px}
+#exerciseList .exercise-title-block{display:flow-root}
 #exerciseList .exercise-id-display{min-width:0;gap:2px}
 #exerciseList .exercise-id-value{font:500 12px system-ui;overflow-wrap:anywhere}
 #exerciseList .card-tools summary{display:grid;place-items:center;list-style:none;border:1px solid var(--rule);border-radius:7px;background:var(--tint);width:34px;height:29px;margin-left:auto;cursor:pointer}
@@ -328,6 +334,17 @@ html[data-theme=dark] #exerciseList :is(.add-set-btn,.history-open-btn){backgrou
 
   <template id="exerciseTemplate">
     <article class="exercise-card">
+      <details class="card-tools"><summary aria-label="Modifica esercizio e foto" title="Modifica esercizio e foto"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21l5-1L21 7l-4-4L4 16zM14 6l4 4"/></svg></summary><div class="exercise-id-row"><div class="exercise-id-display">
+                <span class="exercise-id-label">ID</span>
+                <code class="exercise-id-value"></code>
+              </div><div class="exercise-id-actions">
+                <button type="button" class="edit-name-btn">Modifica nome</button>
+                <button type="button" class="edit-id-btn">Modifica ID</button>
+              <div class="machine-photo-controls">
+              <button type="button" class="machine-photo-change" aria-label="Cambia foto" title="Cambia foto" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="3"/></svg></button>
+              <button type="button" class="machine-photo-remove" aria-label="Rimuovi foto" title="Rimuovi foto" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 14H7L6 7m4 4v6m4-6v6"/></svg></button>
+            </div>
+            </div></div></details>
       <header class="exercise-title-block">
         <h2 class="exercise-name"></h2>
         <div class="exercise-meta"></div>
@@ -363,20 +380,7 @@ html[data-theme=dark] #exerciseList :is(.add-set-btn,.history-open-btn){backgrou
           </div>
         </div>
       </div>
-      <div class="exercise-id-row">
-              <div class="exercise-id-display">
-                <span class="exercise-id-label">ID</span>
-                <code class="exercise-id-value"></code>
-              </div>
-              <details class="card-tools"><summary aria-label="Modifica esercizio e foto" title="Modifica esercizio e foto"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21l5-1L21 7l-4-4L4 16zM14 6l4 4"/></svg></summary><div class="exercise-id-actions">
-                <button type="button" class="edit-name-btn">Modifica nome</button>
-                <button type="button" class="edit-id-btn">Modifica ID</button>
-              <div class="machine-photo-controls">
-              <button type="button" class="machine-photo-change" aria-label="Cambia foto" title="Cambia foto" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="3"/></svg></button>
-              <button type="button" class="machine-photo-remove" aria-label="Rimuovi foto" title="Rimuovi foto" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 14H7L6 7m4 4v6m4-6v6"/></svg></button>
-            </div>
-            </div></details>
-            </div><div class="exercise-recording-head">
+      <div class="exercise-recording-head">
         <span class="exercise-section-label">Registrazione</span>
           <div class="exercise-actions">
             <button type="button" class="copy-last-btn" title="Copia ultimo workout">Copia ultimo</button>
