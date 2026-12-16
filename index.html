@@ -204,8 +204,12 @@ html[data-theme=dark] .app #exerciseList .exercise-card:not(.day-summary){backgr
 #exerciseList .machine-adjustments{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #exerciseList .machine-field{display:grid;gap:3px;font-size:9px;min-width:0;line-height:1.2;text-transform:uppercase}
 #exerciseList .machine-input{width:100%;margin:0;padding:3px 8px;height:28px;min-height:0!important;font-size:13px;border-radius:6px}
-#exerciseList .machine-photo-area{margin:0}
-#exerciseList .machine-photo-box,#exerciseList .machine-photo-open,#exerciseList .machine-photo-thumb{min-height:0;height:74px;width:100%;object-fit:cover}
+#exerciseList .exercise-head{display:contents}
+#exerciseList .exercise-machine-block{grid-area:1/1}
+#exerciseList .exercise-static-note{grid-column:1/-1;margin:0}
+#exerciseList .exercise-side{grid-area:1/2;align-self:stretch;position:relative}
+#exerciseList .machine-photo-area{position:absolute;inset:0;margin:0;display:block;width:100%}
+#exerciseList .machine-photo-box,#exerciseList .machine-photo-open,#exerciseList .machine-photo-thumb{min-height:0;height:100%;width:100%;object-fit:cover}
 #exerciseList .exercise-static-note:empty{display:none!important}
 #exerciseList .card-tools:not([open]){float:right;margin:0 0 4px 6px}
 #exerciseList .card-tools[open]{clear:both;margin:0 3px 10px;padding:6px;background:var(--tint);border-radius:8px}
