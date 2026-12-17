@@ -1547,6 +1547,8 @@
     const timer = session.workoutTimer;
     if (!timer?.startedAt || timer.endedAt) return;
 
+    createMissingPerformanceComparisons(day, session);
+
     const endedAt = Date.now();
     session.workoutTimer = {
       ...timer,
@@ -2801,6 +2803,36 @@
       reps: Array.from(log.reps || []),
       rir: Array.from(log.rir || []),
     });
+  }
+
+  function createMissingPerformanceComparisons(day, session) {
+    for (const exercise of day.exercises) {
+      const exerciseId = selectedVariant(day, exercise, session).id;
+      const previous = getPreviousSessions(day.id, session.date, 3, exerciseId);
+      const sessions = [session, ...previous];
+      for (let i = 0; i + 1 < sessions.length; i++) {
+        const currentSession = sessions[i];
+        const priorSession = sessions[i + 1];
+        const current = currentSession.exercises?.[exerciseId];
+        const prior = priorSession.exercises?.[exerciseId];
+        const currentMetrics = performanceMetrics(current);
+        const priorMetrics = performanceMetrics(prior);
+        if (!currentMetrics || !priorMetrics) continue;
+        const currentSignature = performanceSignature(current);
+        const previousSignature = performanceSignature(prior);
+        const saved = current.performanceEvaluation;
+        if (saved && saved.currentSignature === currentSignature &&
+            saved.previousSignature === previousSignature && saved.previousSessionId === priorSession.id) continue;
+        current.performanceEvaluation = {
+          result: comparePerformance(currentMetrics, priorMetrics),
+          currentSignature,
+          previousSignature,
+          previousSessionId: priorSession.id,
+          evaluatedAt: Date.now(),
+        };
+        currentSession.updatedAt = Math.max(Date.now(), Number(currentSession.updatedAt || 0) + 1);
+      }
+    }
   }
 
   function evaluateAndPersistPerformance(el, session, exerciseId, currentLog, previousRawLog, previousSessionId) {
