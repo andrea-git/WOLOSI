@@ -788,6 +788,26 @@
           });
           input.addEventListener('focus', () => {
             if (historyLocked()) return;
+            if (i === 0) {
+              const liveSession = getOrCreateSession(day);
+              const liveLog = normalizeExerciseLog(liveSession.exercises[effectiveId], exercise.sets);
+              const hasValue = value => String(value ?? '').trim() !== '';
+              const exerciseIsEmpty = ![...liveLog.loads, ...liveLog.reps, ...liveLog.rir].some(hasValue);
+              if (exerciseIsEmpty) {
+                const priorDate = analyticsDate(state.date, -7);
+                const prior = state.store.sessions.find(s => s.dayId === day.id && s.date === priorDate);
+                const priorLog = prior?.exercises?.[effectiveId];
+                if (priorLog && [priorLog.loads?.[0], priorLog.reps?.[0], priorLog.rir?.[0]].some(hasValue)) {
+                  const values = [priorLog.loads?.[0] ?? '', priorLog.reps?.[0] ?? '', priorLog.rir?.[0] ?? ''];
+                  [liveLog.loads[0], liveLog.reps[0], liveLog.rir[0]] = values;
+                  liveSession.exercises[effectiveId] = liveLog;
+                  scheduleSave(liveSession, true);
+                  autoCopied = true;
+                  [loadInput.value, repsInput.value, rirInput.value] = values;
+                  renderDaySummary(day, liveSession);
+                }
+              }
+            }
             if (i > 0) {
               const liveSession = getOrCreateSession(day);
               const liveLog = normalizeExerciseLog(liveSession.exercises[effectiveId], exercise.sets);
