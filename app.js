@@ -794,8 +794,13 @@
               const hasValue = value => String(value ?? '').trim() !== '';
               const exerciseIsEmpty = ![...liveLog.loads, ...liveLog.reps, ...liveLog.rir].some(hasValue);
               if (exerciseIsEmpty) {
-                const priorDate = analyticsDate(state.date, -7);
-                const prior = state.store.sessions.find(s => s.dayId === day.id && s.date === priorDate);
+                const thisWeek = analyticsMonday(state.date);
+                const priorWeek = analyticsDate(thisWeek, -7);
+                const prior = state.store.sessions
+                  .filter(s => s.dayId === day.id && s.date >= priorWeek && s.date < thisWeek &&
+                    s.exercises?.[effectiveId] &&
+                    [s.exercises[effectiveId].loads?.[0], s.exercises[effectiveId].reps?.[0], s.exercises[effectiveId].rir?.[0]].some(hasValue))
+                  .sort((a, b) => b.date.localeCompare(a.date))[0];
                 const priorLog = prior?.exercises?.[effectiveId];
                 if (priorLog && [priorLog.loads?.[0], priorLog.reps?.[0], priorLog.rir?.[0]].some(hasValue)) {
                   const values = [priorLog.loads?.[0] ?? '', priorLog.reps?.[0] ?? '', priorLog.rir?.[0] ?? ''];
