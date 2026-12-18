@@ -276,6 +276,33 @@ html[data-theme="dark"] .app .analytics-actions button {
 }
 .app .analytics-actions button:focus-visible {outline:2px solid #ca8a04;outline-offset:2px}
 </style>
+<style>
+/* Muscle selector in the trend dialog */
+.analytics-dialog.analytics-trend .analytics-groups {
+  gap:7px; padding:8px; border:1px solid #94a3b833;
+  border-radius:14px; background:#64748b0c;
+}
+html[data-theme] .analytics-dialog.analytics-trend .analytics-groups button,
+.analytics-dialog.analytics-trend .analytics-groups button {
+  min-height:36px; border:1px solid #94a3b866!important;
+  border-radius:9px; background:#94a3b814!important;
+  color:inherit!important; font-size:13px; font-weight:650;
+  box-shadow:0 1px 2px #0000000a!important;
+  transition:background .15s,border-color .15s;
+}
+html[data-theme] .analytics-dialog.analytics-trend .analytics-groups button[aria-pressed="true"],
+.analytics-dialog.analytics-trend .analytics-groups button[aria-pressed="true"] {
+  background:linear-gradient(115deg,#2563eb,#1d4ed8)!important;
+  color:#fff!important; border-color:#60a5fa!important;
+  box-shadow:inset 0 1px 0 #ffffff35,0 2px 6px #2563eb35!important;
+}
+.analytics-dialog.analytics-trend .analytics-groups button:first-child {
+  min-height:40px; font-size:14px; font-weight:750;
+}
+.analytics-dialog.analytics-trend .analytics-groups button:focus-visible {
+  outline:2px solid #60a5fa; outline-offset:2px;
+}
+</style>
 </head>
 <body>
   <main class="app">
