@@ -775,6 +775,23 @@
           renderExercises();
         });
 
+        const copyFirstSet = () => {
+          if (i !== 0 || historyLocked() || !previous[0]) return false;
+          const liveSession = getOrCreateSession(day);
+          const liveLog = normalizeExerciseLog(liveSession.exercises[effectiveId], exercise.sets);
+          const hasValue = value => String(value ?? '').trim() !== '';
+          if ([...liveLog.loads, ...liveLog.reps, ...liveLog.rir].some(hasValue)) return false;
+          const source = previous[0].exercises?.[effectiveId];
+          const values = [source?.loads?.[0] ?? '', source?.reps?.[0] ?? '', source?.rir?.[0] ?? ''];
+          if (!values.some(hasValue)) return false;
+          [liveLog.loads[0], liveLog.reps[0], liveLog.rir[0]] = values;
+          liveSession.exercises[effectiveId] = liveLog;
+          [loadInput.value, repsInput.value, rirInput.value] = values;
+          scheduleSave(liveSession, true);
+          renderDaySummary(day, liveSession);
+          return true;
+        };
+
         [loadInput, repsInput, rirInput].forEach((input) => {
           let autoCopied = false;
           input.addEventListener('change', () => {
@@ -786,33 +803,12 @@
             autoCopied = false;
             maybeFinishWorkout(day, getOrCreateSession(day));
           });
+          if (i === 0) input.addEventListener('click', () => {
+            if (copyFirstSet()) autoCopied = true;
+          });
           input.addEventListener('focus', () => {
             if (historyLocked()) return;
-            if (i === 0) {
-              const liveSession = getOrCreateSession(day);
-              const liveLog = normalizeExerciseLog(liveSession.exercises[effectiveId], exercise.sets);
-              const hasValue = value => String(value ?? '').trim() !== '';
-              const exerciseIsEmpty = ![...liveLog.loads, ...liveLog.reps, ...liveLog.rir].some(hasValue);
-              if (exerciseIsEmpty) {
-                const thisWeek = analyticsMonday(state.date);
-                const priorWeek = analyticsDate(thisWeek, -7);
-                const prior = state.store.sessions
-                  .filter(s => s.dayId === day.id && s.date >= priorWeek && s.date < thisWeek &&
-                    s.exercises?.[effectiveId] &&
-                    [s.exercises[effectiveId].loads?.[0], s.exercises[effectiveId].reps?.[0], s.exercises[effectiveId].rir?.[0]].some(hasValue))
-                  .sort((a, b) => b.date.localeCompare(a.date))[0];
-                const priorLog = prior?.exercises?.[effectiveId];
-                if (priorLog && [priorLog.loads?.[0], priorLog.reps?.[0], priorLog.rir?.[0]].some(hasValue)) {
-                  const values = [priorLog.loads?.[0] ?? '', priorLog.reps?.[0] ?? '', priorLog.rir?.[0] ?? ''];
-                  [liveLog.loads[0], liveLog.reps[0], liveLog.rir[0]] = values;
-                  liveSession.exercises[effectiveId] = liveLog;
-                  scheduleSave(liveSession, true);
-                  autoCopied = true;
-                  [loadInput.value, repsInput.value, rirInput.value] = values;
-                  renderDaySummary(day, liveSession);
-                }
-              }
-            }
+            if (i === 0) autoCopied = copyFirstSet();
             if (i > 0) {
               const liveSession = getOrCreateSession(day);
               const liveLog = normalizeExerciseLog(liveSession.exercises[effectiveId], exercise.sets);
