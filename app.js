@@ -1052,7 +1052,7 @@
       const seen=new Set();
       for(const item of catalog.get(session.dayId)||[]) {
         const key=session.dayId+':'+item.id;
-        if(seen.has(key)||item.group!==group)continue;
+        if(seen.has(key)||(group!=='Generale' && item.group!==group))continue;
         seen.add(key);
         const metrics=performanceMetrics(session.exercises?.[item.id]);
         if(!metrics)continue;
@@ -1267,7 +1267,7 @@
     dialog.id='analyticsDialog';
     dialog.setAttribute('aria-label',mode==='trend'?'Andamento':'Distribuzione');
     const endWeek=analyticsMonday(localDateISO());
-    let week=endWeek,group='Petto',detail=false,expanded=null;
+    let week=endWeek,group='Generale',detail=false,expanded=null;
     if(mode==='trend')dialog.classList.add('analytics-trend');
     const exclusions=new Map();
     const expandedDistribution=new Set();
@@ -1288,7 +1288,7 @@
       dialog.append(nav);
       if(mode==='trend'){
         const groups=analyticsElement('div',null,'analytics-groups');
-        analyticsGroups.forEach(g=>{const b=analyticsButton(g,()=>{group=g;expanded=null;draw();});b.setAttribute('aria-pressed',String(g===group));groups.append(b);});
+        ['Generale',...analyticsGroups].forEach(g=>{const b=analyticsButton(g,()=>{group=g;expanded=null;draw();});b.setAttribute('aria-pressed',String(g===group));groups.append(b);});
         dialog.append(groups);
         const weeks=Array.from({length:4},(_,i)=>analyticsDate(start,7*i));
         const historicalWeeks=[];
