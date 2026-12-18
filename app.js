@@ -1019,6 +1019,24 @@
     const b=analyticsElement('button',text);
     b.type='button'; b.disabled=disabled; b.addEventListener('click',action); return b;
   }
+  function analyticsGroupIcon(group) {
+    const paths = {
+      Generale: ['M3 12h4l3-7 4 14 3-7h4'],
+      Petto: ['M12 5 5 7 3 12l3 2 2-3 1 9h6l1-9 2 3 3-2-2-5z','M8 11q2 3 4 1 2 2 4-1M12 7v5'],
+      Dorso: ['M12 5 5 7 3 12l4 2 3 6h4l3-6 4-2-2-5z','M12 7v11M7 10l5 4 5-4'],
+      Spalle: ['M8 8q-4 0-5 5l4 2 2-4M16 8q4 0 5 5l-4 2-2-4','M8 8l2-2h4l2 2M8 15l1 5h6l1-5'],
+      Bicipiti: ['M4 17q2-3 4-8l3-5 4 1 1 3-3 1-2-2-2 6q4-3 8-1 4 2 4 6-7 4-17 1z'],
+      Tricipiti: ['M8 3l5 2 4 6-3 4 3 4-3 2-5-6 3-5-5-4z','M13 6l-2 3'],
+      Gambe: ['M8 3h8l1 8-3 9h-3l1-9-2-3-1 6-3 6H3l3-8z']
+    };
+    const icon=analyticsSvg('svg',{viewBox:'0 0 24 24',width:18,height:18,fill:'none',
+      stroke:'currentColor','stroke-width':1.7,'stroke-linecap':'round','stroke-linejoin':'round',
+      'aria-hidden':'true',focusable:'false'});
+    icon.style.cssText='display:inline-block;width:18px;height:18px;vertical-align:middle;margin:0 6px 1px 0;max-height:none;flex-shrink:0';
+    for(const d of paths[group]||[])icon.append(analyticsSvg('path',{d}));
+    return icon;
+  }
+
   function analyticsCatalog() {
     const map=new Map();
     for(const day of state.plan.days) {
@@ -1289,10 +1307,11 @@
       if(mode==='trend'){
         const groups=analyticsElement('div',null,'analytics-groups');
         const general=analyticsButton('Generale',()=>{group='Generale';expanded=null;draw();});
+        general.prepend(analyticsGroupIcon('Generale'));
         general.style.gridColumn='1 / -1';
         general.setAttribute('aria-pressed',String(group==='Generale'));
         groups.append(general);
-        analyticsGroups.forEach(g=>{const b=analyticsButton(g,()=>{group=g;expanded=null;draw();});b.setAttribute('aria-pressed',String(g===group));groups.append(b);});
+        analyticsGroups.forEach(g=>{const b=analyticsButton(g,()=>{group=g;expanded=null;draw();});b.prepend(analyticsGroupIcon(g));b.setAttribute('aria-pressed',String(g===group));groups.append(b);});
         dialog.append(groups);
         const weeks=Array.from({length:4},(_,i)=>analyticsDate(start,7*i));
         const historicalWeeks=[];
