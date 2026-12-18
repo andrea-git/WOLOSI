@@ -1288,7 +1288,11 @@
       dialog.append(nav);
       if(mode==='trend'){
         const groups=analyticsElement('div',null,'analytics-groups');
-        ['Generale',...analyticsGroups].forEach(g=>{const b=analyticsButton(g,()=>{group=g;expanded=null;draw();});b.setAttribute('aria-pressed',String(g===group));groups.append(b);});
+        const general=analyticsButton('Generale',()=>{group='Generale';expanded=null;draw();});
+        general.style.gridColumn='1 / -1';
+        general.setAttribute('aria-pressed',String(group==='Generale'));
+        groups.append(general);
+        analyticsGroups.forEach(g=>{const b=analyticsButton(g,()=>{group=g;expanded=null;draw();});b.setAttribute('aria-pressed',String(g===group));groups.append(b);});
         dialog.append(groups);
         const weeks=Array.from({length:4},(_,i)=>analyticsDate(start,7*i));
         const historicalWeeks=[];
