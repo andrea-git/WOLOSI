@@ -1074,18 +1074,18 @@
         seen.add(key);
         const metrics=performanceMetrics(session.exercises?.[item.id]);
         if(!metrics)continue;
-        if(!baseline.has(key))baseline.set(key,{score:metrics.score,date:session.date,validSets:metrics.validSets});
+        if(!baseline.has(key))baseline.set(key,{...metrics,date:session.date});
         const base=baseline.get(key);
         const idx=weeks.indexOf(analyticsMonday(session.date));
         if(idx<0)continue;
         const entry=buckets[idx].exercises.get(key)||{key,name:item.name,dayId:session.dayId,base,observations:[]};
         // Normalize to the fixed baseline set count, using only performed sets.
-        const normalizedScore=metrics.e1rm*base.validSets;
+        const index=100*weightedPerformanceRatio(metrics,base);
         // Match the card's previous-session lookup and qualitative comparator.
         const previousSession=getPreviousSessions(session.dayId,session.date,1,item.id)[0];
         const previous=performanceMetrics(previousSession?.exercises?.[item.id]);
         const result=previous?comparePerformance(metrics,previous):null;
-        entry.observations.push({date:session.date,metrics,normalizedScore,index:100*normalizedScore/base.score,result,sets:analyticsRecordedSets(session.exercises?.[item.id])});
+        entry.observations.push({date:session.date,metrics,index,result,sets:analyticsRecordedSets(session.exercises?.[item.id])});
         buckets[idx].exercises.set(key,entry);
       }
     }
@@ -2845,9 +2845,10 @@
         const currentSignature = performanceSignature(current);
         const previousSignature = performanceSignature(prior);
         const saved = current.performanceEvaluation;
-        if (saved && saved.currentSignature === currentSignature &&
+        if (saved && saved.version === 2 && saved.currentSignature === currentSignature &&
             saved.previousSignature === previousSignature && saved.previousSessionId === priorSession.id) continue;
         current.performanceEvaluation = {
+          version: 2,
           result: comparePerformance(currentMetrics, priorMetrics),
           currentSignature,
           previousSignature,
@@ -2869,6 +2870,7 @@
     if (!exerciseLog) return false;
 
     exerciseLog.performanceEvaluation = {
+      version: 2,
       result: comparePerformance(performanceMetrics(currentLog), performanceMetrics(previousRawLog)),
       currentSignature: performanceSignature(currentLog),
       previousSignature: performanceSignature(previousRawLog),
@@ -2909,7 +2911,7 @@
     el.hidden = false;
     el.className = `performance-indicator performance-${result}${keepInteractive ? ' performance-trigger' : ''}`;
     el.textContent = symbols[result];
-    el.title = `${labels[result]} · tonnellaggio ${formatMetric(current.tonnage)} kg vs ${formatMetric(previous.tonnage)} kg · e1RM ${formatMetric(current.e1rm)} vs ${formatMetric(previous.e1rm)}`;
+    el.title = `${labels[result]} · indice ${formatMetric(100*(weightedPerformanceRatio(current,previous)-1))}% · tonnellaggio ${formatMetric(current.tonnage)} kg vs ${formatMetric(previous.tonnage)} kg · e1RM ${formatMetric(current.e1rm)} vs ${formatMetric(previous.e1rm)}`;
     el.setAttribute('aria-label', el.title);
     return true;
   }
@@ -2928,19 +2930,29 @@
     if (!log) return null;
     const loads=Array.from(log.loads||[]), reps=Array.from(log.reps||[]), rir=Array.from(log.rir||[]);
     const count=Math.max(loads.length,reps.length,Number(log.setCount)||0);
-    let tonnage=0,score=0,validSets=0;
+    let tonnage=0,score=0,totalLoad=0,validSets=0;
     for(let i=0;i<count;i++){
       const value=setPerformanceScore(loads[i],reps[i],rir[i]);
       if(value===null)continue;
       score+=value;validSets++;
-      tonnage+=Number(String(loads[i]).replace(',','.'))*Number(reps[i]);
+      const load=Number(String(loads[i]).replace(',','.'));
+      totalLoad+=load;
+      tonnage+=load*Number(reps[i]);
     }
     if(!validSets||tonnage<=0)return null;
-    return {tonnage,e1rm:score/validSets,score,validSets};
+    return {tonnage,e1rm:score/validSets,averageLoad:totalLoad/validSets,score,validSets};
+  }
+
+  function weightedPerformanceRatio(current, previous) {
+    // Replace the load component of mean e1RM, keeping the reps/RIR factor.
+    const loadRatio = current.averageLoad / previous.averageLoad;
+    const weightedLoadRatio = Math.max(0, 1 + 1.5 * (loadRatio - 1));
+    const effortRatio = (current.e1rm / current.averageLoad) / (previous.e1rm / previous.averageLoad);
+    return Number((weightedLoadRatio * effortRatio).toFixed(12));
   }
 
   function comparePerformance(current, previous) {
-    const strengthRatio = current.e1rm / previous.e1rm;
+    const strengthRatio = weightedPerformanceRatio(current, previous);
     const volumeRatio = current.tonnage / previous.tonnage;
 
     // Forte calo di capacità stimata: il volume extra non basta a chiamarlo progresso.
