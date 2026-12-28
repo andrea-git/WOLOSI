@@ -584,6 +584,7 @@
     let previousMuscle = null;
 
     const session = getOrCreateSession(day);
+    restoreRestClock(session);
     renderWorkoutTotalTimer(session);
     for (const exercise of day.exercises) {
       const fragment = els.template.content.cloneNode(true);
@@ -708,11 +709,14 @@
         const target = getOrCreateSession(day);
         target.exercises[effectiveId] = {
           ...normalizeExerciseLog(target.exercises[effectiveId], exercise.sets),
+          timings: [],
           setCount: prev1.setCount,
           loads: [...prev1.loads],
           reps: [...prev1.reps],
           rir: [...prev1.rir],
         };
+        clearRestClock(target, effectiveId);
+        recordSetEdit(target, effectiveId, prev1.setCount - 1);
         scheduleSave(target, true);
         renderExercises();
         maybeFinishWorkout(day, target);
@@ -721,6 +725,7 @@
       const clearBtn = fragment.querySelector('.clear-today-btn');
       clearBtn.addEventListener('click', () => {
         const target = getOrCreateSession(day);
+        clearRestClock(target, effectiveId);
         target.exercises[effectiveId] = emptyExerciseLog(exercise.sets);
         target.updatedAt = Math.max(Date.now(), Number(target.updatedAt || 0) + 1);
         upsertSession(target);
@@ -735,6 +740,7 @@
           <td>
             <div>${i + 1}</div>
             <button type="button" class="clear-set-btn" aria-label="Svuota serie ${i + 1}" title="Svuota serie ${i + 1}" style="display:block;margin:3px auto 0;padding:0;width:23px;height:25px;border:1px solid #ef4444;border-radius:6px;background:#fff;color:#b91c1c;font-size:18px;font-weight:700;line-height:1">×</button>
+            <small class="set-rest" title="Recupero stimato prima della serie">${restLabel(current, i)}</small>
           </td>
           <td>
             <div class="today-set">
@@ -768,6 +774,9 @@
           liveLog.loads[i] = '';
           liveLog.reps[i] = '';
           liveLog.rir[i] = '';
+          clearRestClock(liveSession, effectiveId, i);
+          liveLog.timings[i] = null;
+          if (liveLog.timings[i+1]) liveLog.timings[i+1].intervalMs = null;
           liveLog.performanceEvaluation = null;
           liveSession.exercises[effectiveId] = liveLog;
           liveSession.updatedAt = Math.max(Date.now(), Number(liveSession.updatedAt || 0) + 1);
@@ -786,6 +795,7 @@
           if (!values.some(hasValue)) return false;
           [liveLog.loads[0], liveLog.reps[0], liveLog.rir[0]] = values;
           liveSession.exercises[effectiveId] = liveLog;
+          recordSetEdit(liveSession, effectiveId, i);
           [loadInput.value, repsInput.value, rirInput.value] = values;
           scheduleSave(liveSession, true);
           renderDaySummary(day, liveSession);
@@ -827,6 +837,7 @@
                   liveLog.reps[i] = previousReps;
                   liveLog.rir[i] = previousRir;
                   liveSession.exercises[effectiveId] = liveLog;
+                  recordSetEdit(liveSession, effectiveId, i);
                   scheduleSave(liveSession, true);
                   autoCopied = true;
                   renderDaySummary(day, liveSession);
@@ -886,6 +897,7 @@
         const hasData = Boolean(log.loads[last] || log.reps[last] || log.rir[last]);
         if (hasData && !confirm('L’ultima serie contiene dati. Rimuoverla?')) return;
 
+        clearRestClock(target, effectiveId, last);
         const nextCount = log.setCount - 1;
         target.exercises[effectiveId] = {
           ...log,
@@ -968,6 +980,7 @@
       }
       els.exerciseList.appendChild(fragment);
     }
+    updateAllStopwatchDisplays();
     renderDaySummary(day, session);
   }
 
@@ -1549,6 +1562,7 @@
     if (isHistorical() || sessionKey() !== id) return;
     const fresh = { ...session, exercises: {}, updatedAt: Math.max(Date.now(), Number(session.updatedAt || 0) + 1) };
     delete fresh.workoutTimer;
+    delete fresh.restClock;
     state.unlockedHistory = null;
     state.referenceDate = state.date;
     state.referenceDayId = state.activeDayId;
@@ -1571,6 +1585,7 @@
     const timer = session.workoutTimer;
     if (!timer?.startedAt || timer.endedAt) return;
 
+    clearRestClock(session);
     createMissingPerformanceComparisons(day, session);
 
     const endedAt = Date.now();
@@ -1652,6 +1667,78 @@
     return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
   }
 
+  function completeSet(log, i) {
+    const load = String(log.loads[i] ?? '').trim().replace(',', '.');
+    return load !== '' && Number.isFinite(Number(load)) && Number(log.reps[i]) > 0;
+  }
+
+  function estimatedRest(log, i) {
+    const interval = log.timings?.[i]?.intervalMs;
+    if (!i || !Number.isFinite(interval) || !completeSet(log, i - 1) || !completeSet(log, i)) return null;
+    return Math.max(0, Math.round(interval / 1000) - 3 * Number(log.reps[i]));
+  }
+
+  function restLabel(log, i) {
+    const seconds = estimatedRest(log, i);
+    return seconds === null ? '' : formatStopwatch(seconds * 1000);
+  }
+
+  function restoreRestClock(session) {
+    const clock = isHistorical() ? null : session.restClock;
+    const watch = state.stopwatch;
+    if (!clock && watch.sessionId === session.id && !watch.owner) return;
+    Object.assign(watch, {
+      sessionId: session.id, owner: clock?.exerciseId,
+      elapsedMs: clock?.elapsedMs ?? 0, startedAt: clock?.startedAt ?? null,
+      running: !!clock?.startedAt,
+    });
+    if (watch.running) ensureStopwatchInterval();
+    else clearStopwatchIntervalIfIdle();
+    updateAllStopwatchDisplays();
+  }
+
+  function saveManualClock() {
+    const session = state.store.sessions.find(s => s.id === sessionKey());
+    if (!session?.restClock || isHistorical()) return;
+    const { elapsedMs, startedAt } = state.stopwatch;
+    Object.assign(session.restClock, { elapsedMs, startedAt, manual: true });
+    scheduleSave(session);
+  }
+
+  function clearRestClock(session, exerciseId, index) {
+    const clock = session.restClock;
+    if (!clock || (exerciseId !== undefined && clock.exerciseId !== exerciseId) ||
+        (index !== undefined && clock.index !== index)) return;
+    delete session.restClock;
+    restoreRestClock(session);
+  }
+
+  function recordSetEdit(session, exerciseId, i) {
+    if (isHistorical() || session.workoutTimer?.endedAt) return;
+    const log = session.exercises[exerciseId];
+    const clock = session.restClock;
+    if (completeSet(log, i) && ![log.loads, log.reps, log.rir].some(a => String(a[i+1] ?? '').trim())) {
+      const now = Date.now();
+      const sameExercise = clock?.exerciseId === exerciseId;
+      // Freeze the incoming interval once. Corrections can restart only the outgoing clock.
+      if (!log.timings[i]) {
+        const adjacent = sameExercise && clock.index === i - 1 && i > 0;
+        const intervalMs = adjacent ? clock.elapsedMs + (clock.startedAt ? now - clock.startedAt : 0) : null;
+        log.timings[i] = { completedAt: now, intervalMs };
+      }
+      if (!(sameExercise && clock.index === i && clock.manual)) {
+        session.restClock = { exerciseId, index: i, startedAt: now, elapsedMs: 0, manual: false };
+        restoreRestClock(session);
+      }
+    }
+    const card = els.exerciseList.querySelector(`[data-exercise-id="${CSS.escape(exerciseId)}"]`);
+    for (const index of [i, i+1]) {
+      const label = card?.querySelector('tr[data-set-index="' + index + '"] .set-rest');
+      if (label && !label.classList.contains('live')) label.textContent = restLabel(log, index);
+    }
+    updateAllStopwatchDisplays();
+  }
+
   function setupStopwatch(fragment) {
     const display = fragment.querySelector('.stopwatch-display');
     const goBtn = fragment.querySelector('.stopwatch-go');
@@ -1671,6 +1758,7 @@
       state.stopwatch.startedAt = Date.now();
       state.stopwatch.running = true;
       ensureStopwatchInterval();
+      saveManualClock();
       updateAllStopwatchDisplays();
     });
 
@@ -1680,6 +1768,7 @@
       state.stopwatch.startedAt = null;
       state.stopwatch.running = false;
       clearStopwatchIntervalIfIdle();
+      saveManualClock();
       updateAllStopwatchDisplays();
     });
 
@@ -1689,6 +1778,7 @@
       state.stopwatch.startedAt = Date.now();
       state.stopwatch.running = true;
       ensureStopwatchInterval();
+      saveManualClock();
       updateAllStopwatchDisplays();
     });
 
@@ -1722,6 +1812,18 @@
 
   function updateAllStopwatchDisplays() {
     const text = formatStopwatch(stopwatchElapsedMs());
+    const clock = !isHistorical() && state.store.sessions.find(s => s.id === sessionKey())?.restClock;
+    const card = clock && els.exerciseList.querySelector(`[data-exercise-id="${CSS.escape(clock.exerciseId)}"]`);
+    const next = card && card.querySelector(`tr[data-set-index="${clock.index + 1}"] .set-rest`);
+    const live = els.exerciseList.querySelector('.set-rest.live');
+    if (live && live !== next) {
+      live.classList.remove('live');
+      live.textContent = '';
+    }
+    if (next && (next === live || !next.textContent)) {
+      next.classList.add('live');
+      if (next.textContent !== text) next.textContent = text;
+    }
     document.querySelectorAll('.stopwatch').forEach((wrap) => {
       const display = wrap.querySelector('.stopwatch-display');
       const goBtn = wrap.querySelector('.stopwatch-go');
@@ -1742,6 +1844,7 @@
     const values = ensureLength(current[field], current.setCount);
     values[setIndex] = value;
     session.exercises[effectiveId] = { ...current, [field]: values };
+    recordSetEdit(session, effectiveId, setIndex);
     scheduleSave(session, String(value ?? '').trim() !== '');
     renderDaySummary(day, session);
   }
@@ -1856,6 +1959,7 @@
       loads: Array.from({ length: count }, () => ''),
       reps: Array.from({ length: count }, () => ''),
       rir: Array.from({ length: count }, () => ''),
+      timings: [],
       notes: '',
       performanceEvaluation: null,
     };
@@ -1871,6 +1975,7 @@
       loads: ensureLength(log.loads || [], count),
       reps: ensureLength(log.reps || [], count),
       rir: ensureLength(log.rir || [], count),
+      timings: (log.timings || []).slice(0, count),
       notes: log.notes || '',
       performanceEvaluation: log.performanceEvaluation || null,
     };
@@ -2820,6 +2925,7 @@
       loads: Array.from(log.loads || []),
       reps: Array.from(log.reps || []),
       rir: Array.from(log.rir || []),
+      intervals: log.timings?.length ? log.timings.map(t => t?.intervalMs ?? null) : undefined,
     });
   }
 
@@ -2839,10 +2945,10 @@
         const currentSignature = performanceSignature(current);
         const previousSignature = performanceSignature(prior);
         const saved = current.performanceEvaluation;
-        if (saved && saved.version === 2 && saved.currentSignature === currentSignature &&
+        if (saved && saved.version === 3 && saved.currentSignature === currentSignature &&
             saved.previousSignature === previousSignature && saved.previousSessionId === priorSession.id) continue;
         current.performanceEvaluation = {
-          version: 2,
+          version: 3,
           result: comparePerformance(currentMetrics, priorMetrics),
           currentSignature,
           previousSignature,
@@ -2864,7 +2970,7 @@
     if (!exerciseLog) return false;
 
     exerciseLog.performanceEvaluation = {
-      version: 2,
+      version: 3,
       result: comparePerformance(performanceMetrics(currentLog), performanceMetrics(previousRawLog)),
       currentSignature: performanceSignature(currentLog),
       previousSignature: performanceSignature(previousRawLog),
@@ -2934,7 +3040,22 @@
       tonnage+=load*Number(reps[i]);
     }
     if(!validSets||tonnage<=0)return null;
-    return {tonnage,e1rm:score/validSets,averageLoad:totalLoad/validSets,score,validSets};
+    const rests = loads.map((_, i) => estimatedRest(log, i));
+    return {rests,tonnage,e1rm:score/validSets,averageLoad:totalLoad/validSets,score,validSets};
+  }
+
+  function restAdjustment(current, previous) {
+    let total = 0, pairs = 0;
+    current.rests.forEach((seconds, i) => {
+      const baseline = previous.rests[i];
+      if (!Number.isFinite(seconds) || !(baseline > 0)) return;
+      const delta = baseline - seconds;
+      const tolerance = Math.max(10, baseline * 0.1);
+      const excess = Math.max(0, Math.abs(delta) - tolerance);
+      total += Math.sign(delta) * Math.min(0.15, 0.5 * excess / baseline);
+      pairs++;
+    });
+    return pairs ? total / pairs : 0;
   }
 
   function weightedPerformanceRatio(current, previous) {
@@ -2942,7 +3063,7 @@
     const loadRatio = current.averageLoad / previous.averageLoad;
     const weightedLoadRatio = Math.max(0, 1 + 1.5 * (loadRatio - 1));
     const effortRatio = (current.e1rm / current.averageLoad) / (previous.e1rm / previous.averageLoad);
-    return Number((weightedLoadRatio * effortRatio).toFixed(12));
+    return Number((weightedLoadRatio * effortRatio + restAdjustment(current, previous)).toFixed(12));
   }
 
   function comparePerformance(current, previous) {
@@ -2993,7 +3114,9 @@
       ? `<span class="history-rir">RIR ${escapeHtml(rir)}</span>`
       : '';
 
-    return `<span class="history-stack">${mainHtml}${rirHtml}</span>`;
+    const rest = restLabel(log, index);
+    const restHtml = rest ? `<small class="set-rest" title="Recupero stimato">${rest}</small>` : '';
+    return `<span class="history-stack">${mainHtml}${rirHtml}${restHtml}</span>`;
   }
 
   function localDateISO() {
