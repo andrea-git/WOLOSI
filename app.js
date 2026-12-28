@@ -618,7 +618,7 @@
       const previousRaw2 = previous[1]?.exercises?.[effectiveId];
       const previousRaw3 = previous[2]?.exercises?.[effectiveId];
 
-      restorePerformanceEvaluation(currentIndicator, currentRaw, previousRaw1, previous[0]?.id);
+
       restorePerformanceEvaluation(prev1Indicator, previousRaw1, previousRaw2, previous[1]?.id);
       restorePerformanceEvaluation(prev2Indicator, previousRaw2, previousRaw3, previous[2]?.id);
 
@@ -626,6 +626,11 @@
       currentIndicator.title = currentIndicator.disabled
         ? 'Nessuna sessione precedente confrontabile'
         : 'Valuta la prestazione di oggi';
+      if (exerciseComplete(currentRaw)) {
+        renderPerformanceIndicator(currentIndicator, currentRaw, previousRaw1, true);
+      } else {
+        restorePerformanceEvaluation(currentIndicator, currentRaw, previousRaw1, previous[0]?.id);
+      }
       currentIndicator.addEventListener('click', () => {
         const liveSession = getOrCreateSession(day);
         const liveCurrent = normalizeExerciseLog(liveSession.exercises[effectiveId], exercise.sets);
@@ -718,7 +723,7 @@
         };
         clearRestClock(target, effectiveId);
         recordSetEdit(target, effectiveId, prev1.setCount - 1);
-        scheduleSave(target, true);
+        scheduleSave(target, true, effectiveId);
         renderExercises();
         maybeFinishWorkout(day, target);
       });
@@ -728,8 +733,7 @@
         const target = getOrCreateSession(day);
         clearRestClock(target, effectiveId);
         target.exercises[effectiveId] = emptyExerciseLog(exercise.sets);
-        target.updatedAt = Math.max(Date.now(), Number(target.updatedAt || 0) + 1);
-        upsertSession(target);
+        scheduleSave(target, false, effectiveId);
         renderExercises();
       });
 
@@ -778,10 +782,8 @@
           clearRestClock(liveSession, effectiveId, i);
           liveLog.timings[i] = null;
           if (liveLog.timings[i+1]) liveLog.timings[i+1].intervalMs = null;
-          liveLog.performanceEvaluation = null;
           liveSession.exercises[effectiveId] = liveLog;
-          liveSession.updatedAt = Math.max(Date.now(), Number(liveSession.updatedAt || 0) + 1);
-          upsertSession(liveSession);
+          scheduleSave(liveSession, false, effectiveId);
           renderExercises();
         });
 
@@ -798,7 +800,7 @@
           liveSession.exercises[effectiveId] = liveLog;
           recordSetEdit(liveSession, effectiveId, i);
           [loadInput.value, repsInput.value, rirInput.value] = values;
-          scheduleSave(liveSession, true);
+          scheduleSave(liveSession, true, effectiveId);
           renderDaySummary(day, liveSession);
           return true;
         };
@@ -839,7 +841,7 @@
                   liveLog.rir[i] = previousRir;
                   liveSession.exercises[effectiveId] = liveLog;
                   recordSetEdit(liveSession, effectiveId, i);
-                  scheduleSave(liveSession, true);
+                  scheduleSave(liveSession, true, effectiveId);
                   autoCopied = true;
                   renderDaySummary(day, liveSession);
 
@@ -884,8 +886,7 @@
           reps: ensureLength(log.reps, nextCount),
           rir: ensureLength(log.rir, nextCount),
         };
-        target.updatedAt = Math.max(Date.now(), Number(target.updatedAt || 0) + 1);
-        upsertSession(target);
+        scheduleSave(target, false, effectiveId);
         renderExercises();
       });
 
@@ -907,8 +908,7 @@
           reps: log.reps.slice(0, nextCount),
           rir: log.rir.slice(0, nextCount),
         };
-        target.updatedAt = Math.max(Date.now(), Number(target.updatedAt || 0) + 1);
-        upsertSession(target);
+        scheduleSave(target, false, effectiveId);
         renderExercises();
         maybeFinishWorkout(day, target);
       });
@@ -1935,7 +1935,7 @@
     values[setIndex] = value;
     session.exercises[effectiveId] = { ...current, [field]: values };
     recordSetEdit(session, effectiveId, setIndex);
-    scheduleSave(session, String(value ?? '').trim() !== '');
+    scheduleSave(session, String(value ?? '').trim() !== '', effectiveId);
     renderDaySummary(day, session);
   }
 
@@ -1944,7 +1944,7 @@
     const session = getOrCreateSession(day);
     const current = normalizeExerciseLog(session.exercises[effectiveId], exercise.sets);
     session.exercises[effectiveId] = { ...current, notes: value };
-    scheduleSave(session, String(value ?? '').trim() !== '');
+    scheduleSave(session, String(value ?? '').trim() !== '', effectiveId);
   }
 
   // Completion is checked on committed edits, never on refresh/render or every keystroke.
@@ -1966,7 +1966,8 @@
     }
   }
 
-  function scheduleSave(session, autoStart = false) {
+  function scheduleSave(session, autoStart = false, exerciseId = null) {
+    if (exerciseId) refreshExerciseComparison(session, exerciseId);
     const shouldStart = autoStart && !session.workoutTimer?.startedAt;
     if (shouldStart) {
       session.workoutTimer = {
@@ -3019,6 +3020,46 @@
     });
   }
 
+  function exerciseComplete(log) {
+    return log?.setCount > 0 && log.loads.length === log.setCount &&
+      log.loads.every((_, i) => completeSet(log, i));
+  }
+
+  function performanceEvaluation(current, previous, previousSessionId) {
+    const currentMetrics = performanceMetrics(current);
+    const previousMetrics = performanceMetrics(previous);
+    if (!currentMetrics || !previousMetrics) return null;
+    return {
+      version: 3,
+      result: comparePerformance(currentMetrics, previousMetrics),
+      currentSignature: performanceSignature(current),
+      previousSignature: performanceSignature(previous),
+      previousSessionId,
+      evaluatedAt: Date.now(),
+    };
+  }
+
+  // Save the comparison with the edit, without replacing the focused input.
+  function refreshExerciseComparison(session, exerciseId) {
+    const log = session.exercises[exerciseId];
+    const prior = getPreviousSessions(session.dayId, session.date, 1, exerciseId)[0];
+    const previous = prior?.exercises?.[exerciseId];
+    log.performanceEvaluation = exerciseComplete(log)
+      ? performanceEvaluation(log, previous, prior?.id) : null;
+    const indicator = els.exerciseList.querySelector(
+      `[data-exercise-id="${CSS.escape(exerciseId)}"] .current-performance-indicator`
+    );
+    if (!indicator) return;
+    if (log.performanceEvaluation) {
+      renderPerformanceIndicator(indicator, log, previous, true);
+    } else {
+      indicator.classList.remove('performance-up', 'performance-down', 'performance-equal');
+      indicator.textContent = '?';
+      indicator.title = previous ? 'Valuta la prestazione' : 'Nessuna sessione precedente confrontabile';
+      indicator.removeAttribute('aria-label');
+    }
+  }
+
   function createMissingPerformanceComparisons(day, session) {
     for (const exercise of day.exercises) {
       const exerciseId = selectedVariant(day, exercise, session).id;
@@ -3059,14 +3100,7 @@
     const exerciseLog = session.exercises?.[exerciseId];
     if (!exerciseLog) return false;
 
-    exerciseLog.performanceEvaluation = {
-      version: 3,
-      result: comparePerformance(performanceMetrics(currentLog), performanceMetrics(previousRawLog)),
-      currentSignature: performanceSignature(currentLog),
-      previousSignature: performanceSignature(previousRawLog),
-      previousSessionId,
-      evaluatedAt: Date.now(),
-    };
+    exerciseLog.performanceEvaluation = performanceEvaluation(currentLog, previousRawLog, previousSessionId);
 
     session.updatedAt = Math.max(Date.now(), Number(session.updatedAt || 0) + 1);
     saveStore();
@@ -3099,7 +3133,9 @@
     const labels = { up: 'Prestazione migliore', equal: 'Prestazione equivalente', down: 'Prestazione inferiore' };
 
     el.hidden = false;
-    el.className = `performance-indicator performance-${result}${keepInteractive ? ' performance-trigger' : ''}`;
+    el.classList.remove('performance-up', 'performance-down', 'performance-equal');
+    el.classList.add('performance-indicator', 'performance-' + result);
+    el.classList.toggle('performance-trigger', keepInteractive);
     el.textContent = symbols[result];
     el.title = `${labels[result]} · indice ${formatMetric(100*(weightedPerformanceRatio(current,previous)-1))}% · tonnellaggio ${formatMetric(current.tonnage)} kg vs ${formatMetric(previous.tonnage)} kg · e1RM ${formatMetric(current.e1rm)} vs ${formatMetric(previous.e1rm)}`;
     el.setAttribute('aria-label', el.title);
