@@ -247,6 +247,10 @@ html[data-theme=dark] .app #exerciseList .exercise-card:not(.day-summary){backgr
 #exerciseList .history-main{font-size:11px;font-weight:500;white-space:normal;line-height:1.1}
 #exerciseList .history-rir{font-size:9px;line-height:1}
 #exerciseList .history-stack{gap:1px}
+#restSoundToggle{display:grid;place-items:center;padding:0}
+#restSoundToggle[aria-checked=true] .sound-off,#restSoundToggle[aria-checked=false] .sound-on{display:none}
+#restSoundToggle .sound-off{stroke:#ef4444}
+@media(max-width:420px){.topbar .sync-wrap{flex-direction:column-reverse;align-items:flex-end;gap:2px}}
 .set-rest{display:block;font-size:10px;font-weight:500;line-height:1.1;font-variant-numeric:tabular-nums;opacity:.78;white-space:nowrap}.set-rest.live{color:var(--accent);opacity:1}
 #exerciseList .load-grid .performance-indicator{width:16px;height:16px;min-width:0;min-height:0;font-size:10px;padding:0;margin:0}
 #exerciseList .table-actions-row{display:grid;grid-template-columns:1fr auto;gap:10px;margin:10px 0;padding:0;border:0}
@@ -313,6 +317,13 @@ html[data-theme] .analytics-dialog.analytics-trend .analytics-groups button[aria
 
       </div>
       <div class="sync-wrap"><span id="syncStatus" class="sync-status">Cloud…</span><div class="actions">
+        <button id="restSoundToggle" type="button" class="icon-btn" role="switch" aria-label="Suoni recupero" aria-checked="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 9h4l5-4v14l-5-4H3z"/>
+            <path class="sound-on" d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>
+            <path class="sound-off" d="m16 9 6 6m0-6-6 6"/>
+          </svg>
+        </button>
         <button id="themeToggle" type="button" class="icon-btn" title="Cambia tema" aria-label="Cambia tema">
           <svg class="theme-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
           <svg class="theme-moon" hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.9 13.35A9 9 0 0 1 10.65 3.1a9 9 0 1 0 10.25 10.25Z"/></svg>
@@ -542,7 +553,7 @@ html[data-theme] .analytics-dialog.analytics-trend .analytics-groups button[aria
     </div>
   </div>
 
-  <script src="./app.js?v=10.22-rest" defer></script>
+  <script src="./app.js?v=10.23-rest-alerts" defer></script>
 <script src="./youtube-player.js?v=3-camera" defer></script>
 </body>
 </html>

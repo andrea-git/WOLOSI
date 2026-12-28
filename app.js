@@ -77,6 +77,7 @@
     workoutTotalDisplayTop: document.getElementById('workoutTotalDisplayTop'),
   };
 
+  const updateRestAlerts = setupRestAlerts();
   init();
 
   async function init() {
@@ -1548,6 +1549,7 @@
     }
     session.updatedAt = now;
     upsertSession(session);
+    updateRestAlerts(stopwatchElapsedMs());
     renderWorkoutTotalTimer(session);
   }
 
@@ -1739,6 +1741,97 @@
     updateAllStopwatchDisplays();
   }
 
+  // One audio source for the shared stopwatch, independent of the number of cards.
+  function setupRestAlerts() {
+    const button = document.getElementById('restSoundToggle');
+    const storageKey = 'workout-logbook:rest-sound';
+    const cues = [
+      { at: 45, notes: [660] },
+      { at: 60, notes: [660, 880] },
+      { at: 90, notes: [880, 1100, 1320] },
+      { at: 120, notes: [990, 1320, 0, 990, 1320] },
+      { at: 150, notes: [1100, 1320, 1540, 0, 1100, 1320, 1540] },
+      { at: 240, notes: [1480, 988, 1480, 0, 1480, 988, 1480, 0, 1480, 988, 1480] },
+    ];
+    let enabled = true;
+    try { enabled = localStorage.getItem(storageKey) !== 'off'; } catch {}
+    let context, output, start, previousMs = 0;
+
+    function stopCue() {
+      output?.disconnect();
+      output = null;
+    }
+
+    function unlock() {
+      if (!enabled) return;
+      const Audio = window.AudioContext || window.webkitAudioContext;
+      if (!Audio) return;
+      try {
+        if (!context || context.state === 'closed') context = new Audio();
+        if (context.state !== 'running') context.resume().catch(() => {});
+      } catch { /* Audio availability must never block the timer. */ }
+    }
+
+    function play(notes) {
+      if (context?.state !== 'running') return;
+      stopCue();
+      output = context.createGain();
+      output.connect(context.destination);
+      const base = context.currentTime;
+      notes.forEach((hz, i) => {
+        if (!hz) return;
+        const tone = context.createOscillator();
+        const gain = context.createGain();
+        const time = base + i * 0.18;
+        tone.frequency.value = hz;
+        gain.gain.setValueAtTime(0, time);
+        gain.gain.linearRampToValueAtTime(0.16, time + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.16);
+        tone.connect(gain).connect(output);
+        tone.start(time);
+        tone.stop(time + 0.17);
+      });
+    }
+
+    function renderButton() {
+      button.setAttribute('aria-checked', String(enabled));
+      button.title = enabled ? 'Disattiva suoni recupero' : 'Attiva suoni recupero';
+    }
+    renderButton();
+    button.addEventListener('click', () => {
+      enabled = !enabled;
+      try { localStorage.setItem(storageKey, enabled ? 'on' : 'off'); } catch {}
+      renderButton();
+      previousMs = stopwatchElapsedMs();
+      if (enabled) unlock();
+      else stopCue();
+    });
+    // Safari requires a user gesture before the first sound.
+    for (const event of ['touchend', 'click', 'keydown', 'input']) {
+      document.addEventListener(event, e => {
+        if (!button.contains(e.target) && (state.stopwatch.running ||
+            e.target.closest?.('.today-set, .stopwatch, .copy-last-btn, #workoutStartBtn'))) unlock();
+      });
+    }
+
+    return (elapsedMs) => {
+      const watch = state.stopwatch;
+      const session = state.store.sessions.find(s => s.id === sessionKey());
+      const muted = !enabled || !watch.running || isHistorical() ||
+        session?.workoutTimer?.pausedAt || session?.workoutTimer?.endedAt;
+      if (muted || start !== watch.startedAt || elapsedMs < previousMs) {
+        stopCue();
+      } else {
+        // Skip missed cues after a suspended tab, and never replay a threshold.
+        const cue = cues.find(({ at }) => previousMs < at * 1000 &&
+          elapsedMs >= at * 1000 && elapsedMs - at * 1000 < 2000);
+        if (cue) play(cue.notes);
+      }
+      previousMs = elapsedMs;
+      start = watch.startedAt;
+    };
+  }
+
   function setupStopwatch(fragment) {
     const display = fragment.querySelector('.stopwatch-display');
     const goBtn = fragment.querySelector('.stopwatch-go');
@@ -1811,7 +1904,9 @@
   }
 
   function updateAllStopwatchDisplays() {
-    const text = formatStopwatch(stopwatchElapsedMs());
+    const elapsedMs = stopwatchElapsedMs();
+    updateRestAlerts(elapsedMs);
+    const text = formatStopwatch(elapsedMs);
     const clock = !isHistorical() && state.store.sessions.find(s => s.id === sessionKey())?.restClock;
     const card = clock && els.exerciseList.querySelector(`[data-exercise-id="${CSS.escape(clock.exerciseId)}"]`);
     const next = card && card.querySelector(`tr[data-set-index="${clock.index + 1}"] .set-rest`);
