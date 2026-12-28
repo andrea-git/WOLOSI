@@ -1745,14 +1745,10 @@
   function setupRestAlerts() {
     const button = document.getElementById('restSoundToggle');
     const storageKey = 'workout-logbook:rest-sound';
-    const cues = [
-      { at: 45, notes: [660] },
-      { at: 60, notes: [660, 880] },
-      { at: 90, notes: [880, 1100, 1320] },
-      { at: 120, notes: [990, 1320, 0, 990, 1320] },
-      { at: 150, notes: [1100, 1320, 1540, 0, 1100, 1320, 1540] },
-      { at: 240, notes: [1480, 988, 1480, 0, 1480, 988, 1480, 0, 1480, 988, 1480] },
-    ];
+    const cues = [45, 60, 90, 120, 150, 240].map((at, index) => ({
+      at,
+      notes: Array(index + 1).fill(660 + 150 * index),
+    }));
     let enabled = true;
     try { enabled = localStorage.getItem(storageKey) !== 'off'; } catch {}
     let context, output, start, previousMs = 0;
@@ -1779,10 +1775,9 @@
       output.connect(context.destination);
       const base = context.currentTime;
       notes.forEach((hz, i) => {
-        if (!hz) return;
         const tone = context.createOscillator();
         const gain = context.createGain();
-        const time = base + i * 0.18;
+        const time = base + i * 0.25;
         tone.frequency.value = hz;
         gain.gain.setValueAtTime(0, time);
         gain.gain.linearRampToValueAtTime(0.16, time + 0.012);
