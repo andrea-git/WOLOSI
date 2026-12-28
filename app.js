@@ -713,19 +713,17 @@
       copyBtn.addEventListener('click', () => {
         if (!hasExerciseSeriesData(prev1)) return;
         const target = getOrCreateSession(day);
-        target.exercises[effectiveId] = {
-          ...normalizeExerciseLog(target.exercises[effectiveId], exercise.sets),
-          timings: [],
-          setCount: prev1.setCount,
-          loads: [...prev1.loads],
-          reps: [...prev1.reps],
-          rir: [...prev1.rir],
-        };
-        clearRestClock(target, effectiveId);
-        recordSetEdit(target, effectiveId, prev1.setCount - 1);
-        scheduleSave(target, true, effectiveId);
+        const log = normalizeExerciseLog(target.exercises[effectiveId], exercise.sets);
+        // Copied values are suggestions until each row is confirmed.
+        const drafts = prev1.loads.map((kg, i) => {
+          const values = [kg, prev1.reps[i], prev1.rir[i]];
+          return values.some(v => String(v ?? '').trim()) ? values : null;
+        });
+        target.exercises[effectiveId] = { ...emptyExerciseLog(prev1.setCount), notes: log.notes, drafts };
+        scheduleSave(target, false, effectiveId);
         renderExercises();
-        maybeFinishWorkout(day, target);
+        const card = els.exerciseList.querySelector(`[data-exercise-id="${CSS.escape(effectiveId)}"]`);
+        card?.querySelector('tr.awaiting-reps .reps-input')?.focus();
       });
 
       const clearBtn = fragment.querySelector('.clear-today-btn');
@@ -771,11 +769,26 @@
         const repsInput = tr.querySelector('.reps-input');
         const rirInput = tr.querySelector('.rir-input');
 
+        const confirmBtn = document.createElement('button');
+        confirmBtn.type = 'button';
+        confirmBtn.className = 'confirm-reps';
+        confirmBtn.textContent = '✓';
+        confirmBtn.setAttribute('aria-label', 'Conferma ripetizioni serie ' + (i + 1));
+        tr.querySelector('.today-set').append(confirmBtn);
+        function showDraft(draft) {
+          tr.classList.toggle('awaiting-reps', !!draft);
+          confirmBtn.hidden = !draft;
+          if (draft) [loadInput.value, repsInput.value, rirInput.value] = draft;
+        }
+        showDraft(current.drafts[i]);
+        repsInput.enterKeyHint = 'done';
+
         const clearSetBtn = tr.querySelector('.clear-set-btn');
         clearSetBtn.addEventListener('click', () => {
           const liveSession = getOrCreateSession(day);
           const liveLog = normalizeExerciseLog(liveSession.exercises[effectiveId], exercise.sets);
-          if (![liveLog.loads[i], liveLog.reps[i], liveLog.rir[i]].some(v => String(v ?? '').trim())) return;
+          if (!liveLog.drafts[i] && ![liveLog.loads[i], liveLog.reps[i], liveLog.rir[i]].some(v => String(v ?? '').trim())) return;
+          liveLog.drafts[i] = null;
           liveLog.loads[i] = '';
           liveLog.reps[i] = '';
           liveLog.rir[i] = '';
@@ -787,72 +800,59 @@
           renderExercises();
         });
 
-        const copyFirstSet = () => {
-          if (i !== 0 || historyLocked() || !previous[0]) return false;
+        function confirmDraft() {
+          if (historyLocked() || confirmBtn.hidden) return;
           const liveSession = getOrCreateSession(day);
-          const liveLog = normalizeExerciseLog(liveSession.exercises[effectiveId], exercise.sets);
-          const hasValue = value => String(value ?? '').trim() !== '';
-          if ([...liveLog.loads, ...liveLog.reps, ...liveLog.rir].some(hasValue)) return false;
-          const source = previous[0].exercises?.[effectiveId];
-          const values = [source?.loads?.[0] ?? '', source?.reps?.[0] ?? '', source?.rir?.[0] ?? ''];
-          if (!values.some(hasValue)) return false;
-          [liveLog.loads[0], liveLog.reps[0], liveLog.rir[0]] = values;
-          liveSession.exercises[effectiveId] = liveLog;
+          const log = liveSession.exercises[effectiveId];
+          if (!log.drafts[i]) return;
+          if (!loadInput.value.trim() || !Number.isFinite(Number(loadInput.value.replace(',', '.')))) {
+            loadInput.focus();
+            return;
+          }
+          if (!(Number(repsInput.value) > 0)) {
+            repsInput.focus();
+            return;
+          }
+          log.drafts[i] = null;
+          [log.loads[i], log.reps[i], log.rir[i]] = [loadInput.value, repsInput.value, rirInput.value];
+          showDraft(null);
           recordSetEdit(liveSession, effectiveId, i);
-          [loadInput.value, repsInput.value, rirInput.value] = values;
           scheduleSave(liveSession, true, effectiveId);
           renderDaySummary(day, liveSession);
-          return true;
-        };
+          repsInput.blur();
+          maybeFinishWorkout(day, liveSession);
+        }
+        confirmBtn.addEventListener('click', confirmDraft);
+        repsInput.addEventListener('keydown', event => {
+          if (event.key !== 'Enter' || event.isComposing || confirmBtn.hidden) return;
+          event.preventDefault();
+          confirmDraft();
+        });
 
-        [loadInput, repsInput, rirInput].forEach((input) => {
-          let autoCopied = false;
+        [loadInput, repsInput, rirInput].forEach(input => {
           input.addEventListener('change', () => {
-            autoCopied = false;
-            maybeFinishWorkout(day, getOrCreateSession(day));
-          });
-          input.addEventListener('blur', () => {
-            if (!autoCopied) return;
-            autoCopied = false;
-            maybeFinishWorkout(day, getOrCreateSession(day));
-          });
-          if (i === 0) input.addEventListener('click', () => {
-            if (copyFirstSet()) autoCopied = true;
+            if (confirmBtn.hidden) maybeFinishWorkout(day, getOrCreateSession(day));
           });
           input.addEventListener('focus', () => {
             if (historyLocked()) return;
-            if (i === 0) autoCopied = copyFirstSet();
-            if (i > 0) {
-              const liveSession = getOrCreateSession(day);
-              const liveLog = normalizeExerciseLog(liveSession.exercises[effectiveId], exercise.sets);
-              const rowIsEmpty = !String(liveLog.loads?.[i] ?? '').trim()
-                && !String(liveLog.reps?.[i] ?? '').trim()
-                && !String(liveLog.rir?.[i] ?? '').trim();
-
-              if (rowIsEmpty) {
-                const previousLoad = String(liveLog.loads?.[i - 1] ?? '').trim();
-                const previousReps = String(liveLog.reps?.[i - 1] ?? '').trim();
-                const previousRir = String(liveLog.rir?.[i - 1] ?? '').trim();
-                const previousHasData = Boolean(previousLoad || previousReps || previousRir);
-
-                if (previousHasData) {
-                  liveLog.loads[i] = previousLoad;
-                  liveLog.reps[i] = previousReps;
-                  liveLog.rir[i] = previousRir;
-                  liveSession.exercises[effectiveId] = liveLog;
-                  recordSetEdit(liveSession, effectiveId, i);
-                  scheduleSave(liveSession, true, effectiveId);
-                  autoCopied = true;
-                  renderDaySummary(day, liveSession);
-
-                  loadInput.value = previousLoad;
-                  repsInput.value = previousReps;
-                  rirInput.value = previousRir;
+            const liveSession = getOrCreateSession(day);
+            const log = liveSession.exercises[effectiveId];
+            const filled = value => String(value ?? '').trim() !== '';
+            const empty = ![log.loads[i], log.reps[i], log.rir[i]].some(filled);
+            if (!log.drafts[i] && empty && (i > 0 || ![...log.loads, ...log.reps, ...log.rir].some(filled))) {
+              const source = i ? log : previous[0]?.exercises?.[effectiveId];
+              const values = ['loads', 'reps', 'rir'].map(field => source?.[field]?.[i ? i - 1 : 0] ?? '');
+              if (values.some(filled)) {
+                log.drafts[i] = values;
+                showDraft(values);
+                scheduleSave(liveSession, false, effectiveId);
+                if (input !== repsInput) {
+                  repsInput.focus();
+                  return;
                 }
               }
             }
-
-            requestAnimationFrame(() => input.select());
+            requestAnimationFrame(() => { if (document.activeElement === input) input.select(); });
           });
         });
 
@@ -896,7 +896,7 @@
         if (log.setCount <= 1) return;
 
         const last = log.setCount - 1;
-        const hasData = Boolean(log.loads[last] || log.reps[last] || log.rir[last]);
+        const hasData = Boolean(log.drafts[last] || log.loads[last] || log.reps[last] || log.rir[last]);
         if (hasData && !confirm('L’ultima serie contiene dati. Rimuoverla?')) return;
 
         clearRestClock(target, effectiveId, last);
@@ -1931,6 +1931,14 @@
     if (historyLocked()) return;
     const session = getOrCreateSession(day);
     const current = normalizeExerciseLog(session.exercises[effectiveId], exercise.sets);
+    if (current.drafts[setIndex]) {
+      const draft = [...current.drafts[setIndex]];
+      draft[['loads', 'reps', 'rir'].indexOf(field)] = value;
+      current.drafts[setIndex] = draft;
+      session.exercises[effectiveId] = current;
+      scheduleSave(session, false);
+      return;
+    }
     const values = ensureLength(current[field], current.setCount);
     values[setIndex] = value;
     session.exercises[effectiveId] = { ...current, [field]: values };
@@ -2050,6 +2058,7 @@
       loads: Array.from({ length: count }, () => ''),
       reps: Array.from({ length: count }, () => ''),
       rir: Array.from({ length: count }, () => ''),
+      drafts: [],
       timings: [],
       notes: '',
       performanceEvaluation: null,
@@ -2066,6 +2075,7 @@
       loads: ensureLength(log.loads || [], count),
       reps: ensureLength(log.reps || [], count),
       rir: ensureLength(log.rir || [], count),
+      drafts: (log.drafts || []).slice(0, count),
       timings: (log.timings || []).slice(0, count),
       notes: log.notes || '',
       performanceEvaluation: log.performanceEvaluation || null,

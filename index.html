@@ -241,6 +241,9 @@ html[data-theme=dark] .app #exerciseList .exercise-card:not(.day-summary){backgr
 #exerciseList .today-set label{display:block;min-width:0;margin:0}
 #exerciseList .today-set label>span{display:none}
 #exerciseList .today-set input{width:100%;min-width:0;min-height:0!important;height:27px;padding:1px;margin:0;font-size:14px!important;font-weight:500;border-radius:6px}
+#exerciseList .confirm-reps[hidden]{display:none}
+#exerciseList .confirm-reps{grid-column:2;width:100%;min-width:0;min-height:30px;padding:0;border:0;border-radius:6px;background:#15803d;color:white;font-size:19px;line-height:1;cursor:pointer}
+#exerciseList .awaiting-reps .reps-input{border:2px solid #d97706}
 #exerciseList .today-set input:focus{outline:2px solid var(--accent);outline-offset:-1px}
 #exerciseList .load-grid td:first-child div{display:inline;font-size:13px}
 #exerciseList .load-grid .clear-set-btn{display:inline-block!important;width:16px!important;height:24px!important;font-size:14px!important;background:transparent!important;border:none!important;margin:0!important}
@@ -553,7 +556,7 @@ html[data-theme] .analytics-dialog.analytics-trend .analytics-groups button[aria
     </div>
   </div>
 
-  <script src="./app.js?v=10.25-auto-comparison" defer></script>
+  <script src="./app.js?v=10.26-confirm-reps" defer></script>
 <script src="./youtube-player.js?v=3-camera" defer></script>
 </body>
 </html>
