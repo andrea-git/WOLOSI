@@ -241,6 +241,9 @@ html[data-theme=dark] .app #exerciseList .exercise-card:not(.day-summary){backgr
 #exerciseList .today-set label{display:block;min-width:0;margin:0}
 #exerciseList .today-set label>span{display:none}
 #exerciseList .today-set input{width:100%;min-width:0;min-height:0!important;height:27px;padding:1px;margin:0;font-size:14px!important;font-weight:500;border-radius:6px}
+html.confirming-set,html.confirming-set body{overflow:hidden;overscroll-behavior:none}
+html.confirming-set [data-draft-blocked]{opacity:.48;pointer-events:none}
+#exerciseList .active-draft{outline:2px solid #d97706;border-radius:6px;outline-offset:1px}
 #exerciseList .confirm-reps[hidden]{display:none}
 #exerciseList .confirm-reps{grid-column:2;width:100%;min-width:0;min-height:30px;padding:0;border:0;border-radius:6px;background:#15803d;color:white;font-size:19px;line-height:1;cursor:pointer}
 #exerciseList .awaiting-reps .reps-input{border:2px solid #d97706}
@@ -556,7 +559,7 @@ html[data-theme] .analytics-dialog.analytics-trend .analytics-groups button[aria
     </div>
   </div>
 
-  <script src="./app.js?v=10.26-confirm-reps" defer></script>
+  <script src="./app.js?v=10.27-required-confirmation" defer></script>
 <script src="./youtube-player.js?v=3-camera" defer></script>
 </body>
 </html>

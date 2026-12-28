@@ -3,6 +3,8 @@
 
   const STORE_KEY = 'workout-logbook:v1';
   const PIN_KEY = 'workout-logbook:pin';
+  const DRAFT_LOCK_KEY = 'workout-logbook:active-draft';
+  let activeEditor = null;
   const API_URL = '/api/logbook';
 
   const state = {
@@ -331,6 +333,14 @@
 
     const today = localDateISO();
     const dayIndexById = new Map(state.plan.days.map((day, index) => [day.id, index]));
+    const pending = readDraftLock();
+    if (pending?.date === today && dayIndexById.has(pending.dayId) &&
+        state.store.sessions.some(s => s.dayId === pending.dayId && s.date === today &&
+          !s.workoutTimer?.endedAt && s.exercises?.[pending.exerciseId]?.drafts?.[pending.index])) {
+      state.activeDayId = pending.dayId;
+      state.date = today;
+      return;
+    }
     const todaysSessions = state.store.sessions
       .filter(s => s.date === today && dayIndexById.has(s.dayId) &&
         (hasAnyData(s) || s.workoutTimer?.startedAt))
@@ -573,6 +583,53 @@
     }
   }
 
+  function readDraftLock() {
+    try { return JSON.parse(sessionStorage.getItem(DRAFT_LOCK_KEY)); }
+    catch { return null; }
+  }
+
+  function lockDraft(editor, exerciseId, index) {
+    if (activeEditor) return;
+    activeEditor = editor;
+    try {
+      sessionStorage.setItem(DRAFT_LOCK_KEY, JSON.stringify({
+        dayId: state.activeDayId, date: state.date, exerciseId, index,
+      }));
+    } catch {}
+    // Make every sibling along the path inert, including the row's clear button.
+    for (let node = editor; node !== document.body; node = node.parentElement) {
+      for (const sibling of node.parentElement.children) {
+        if (sibling === node || sibling.inert) continue;
+        sibling.inert = true;
+        sibling.dataset.draftBlocked = '';
+      }
+    }
+    document.documentElement.classList.add('confirming-set');
+    editor.classList.add('active-draft');
+    editor.scrollIntoView({ block: 'center', behavior: 'instant' });
+  }
+
+  function unlockDraft() {
+    activeEditor?.classList.remove('active-draft');
+    activeEditor = null;
+    document.documentElement.classList.remove('confirming-set');
+    document.querySelectorAll('[data-draft-blocked]').forEach(node => {
+      node.inert = false;
+      delete node.dataset.draftBlocked;
+    });
+    try { sessionStorage.removeItem(DRAFT_LOCK_KEY); } catch {}
+  }
+
+  function keepDraftFocus(event) {
+    if (!activeEditor || activeEditor.contains(event.target)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    activeEditor.querySelector('.reps-input').focus();
+  }
+  for (const type of ['pointerdown', 'click', 'focusin']) {
+    document.addEventListener(type, keepDraftFocus, true);
+  }
+
   function renderExercises() {
     if (!state.plan) return;
     const day = state.plan.days.find((d) => d.id === state.activeDayId);
@@ -580,6 +637,8 @@
 
     updateDateButton();
     els.dayName.replaceChildren();
+    const pending = readDraftLock();
+    if (activeEditor) unlockDraft();
     els.exerciseList.innerHTML = '';
     const groupTargets = new Set();
     let previousMuscle = null;
@@ -774,7 +833,18 @@
         confirmBtn.className = 'confirm-reps';
         confirmBtn.textContent = '✓';
         confirmBtn.setAttribute('aria-label', 'Conferma ripetizioni serie ' + (i + 1));
-        tr.querySelector('.today-set').append(confirmBtn);
+        const editor = tr.querySelector('.today-set');
+        editor.append(confirmBtn);
+        editor.addEventListener('keydown', event => {
+          if (activeEditor !== editor || event.key !== 'Tab') return;
+          const fields = [loadInput, repsInput, rirInput, confirmBtn];
+          const next = fields.indexOf(event.target) + (event.shiftKey ? -1 : 1);
+          event.preventDefault();
+          fields[(next + fields.length) % fields.length].focus();
+        });
+        confirmBtn.addEventListener('focus', () => {
+          if (!confirmBtn.hidden) lockDraft(editor, effectiveId, i);
+        });
         function showDraft(draft) {
           tr.classList.toggle('awaiting-reps', !!draft);
           confirmBtn.hidden = !draft;
@@ -815,6 +885,7 @@
           }
           log.drafts[i] = null;
           [log.loads[i], log.reps[i], log.rir[i]] = [loadInput.value, repsInput.value, rirInput.value];
+          unlockDraft();
           showDraft(null);
           recordSetEdit(liveSession, effectiveId, i);
           scheduleSave(liveSession, true, effectiveId);
@@ -837,6 +908,7 @@
             if (historyLocked()) return;
             const liveSession = getOrCreateSession(day);
             const log = liveSession.exercises[effectiveId];
+            if (log.drafts[i]) lockDraft(editor, effectiveId, i);
             const filled = value => String(value ?? '').trim() !== '';
             const empty = ![log.loads[i], log.reps[i], log.rir[i]].some(filled);
             if (!log.drafts[i] && empty && (i > 0 || ![...log.loads, ...log.reps, ...log.rir].some(filled))) {
@@ -845,6 +917,7 @@
               if (values.some(filled)) {
                 log.drafts[i] = values;
                 showDraft(values);
+                lockDraft(editor, effectiveId, i);
                 scheduleSave(liveSession, false, effectiveId);
                 if (input !== repsInput) {
                   repsInput.focus();
@@ -983,6 +1056,13 @@
     }
     updateAllStopwatchDisplays();
     renderDaySummary(day, session);
+    if (pending?.dayId === day.id && pending.date === state.date && !historyLocked()) {
+      const row = els.exerciseList.querySelector(
+        `[data-exercise-id="${CSS.escape(pending.exerciseId)}"] tr.awaiting-reps[data-set-index="${pending.index}"]`
+      );
+      if (row) row.querySelector('.reps-input').focus();
+      else unlockDraft();
+    }
   }
 
   // Primary muscle groups by stable plan slot, shared by its alternatives.
