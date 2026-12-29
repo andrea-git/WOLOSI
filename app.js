@@ -1758,6 +1758,16 @@
   function setupRestAlerts() {
     const button = document.getElementById('restSoundToggle');
     const storageKey = 'workout-logbook:rest-sound';
+    const choice = document.getElementById('restSoundChoice');
+    const choiceKey = storageKey + ':voice';
+    try {
+      const saved = localStorage.getItem(choiceKey);
+      if (saved && [...choice.options].some(option => option.value === saved)) choice.value = saved;
+    } catch {}
+    choice.addEventListener('change', () => {
+      try { localStorage.setItem(choiceKey, choice.value); } catch {}
+      if (enabled) play(cues[0], true);
+    });
     const testRestAlerts = true;
     const thresholds = testRestAlerts ? [5, 10, 15, 20] : [45, 60, 90, 120, 150, 240];
     const cues = thresholds.map((at, index) => ({
@@ -1766,10 +1776,11 @@
     }));
     let enabled = true;
     try { enabled = localStorage.getItem(storageKey) !== 'off'; } catch {}
-    let context, output, start, previousMs = 0, request = 0;
+    let context, output, start, previousMs = 0, request = 0, preview = false;
 
     function stopCue() {
       request++;
+      preview = false;
       output?.disconnect();
       output = null;
     }
@@ -1785,8 +1796,9 @@
       } catch { return false; }
     }
 
-    async function play({ notes, repeats }) {
+    async function play({ notes, repeats }, isPreview = false) {
       stopCue();
+      preview = isPreview;
       const token = request;
       const deadline = Date.now() + 1200;
       if (!await unlock() || token !== request || Date.now() > deadline) return;
@@ -1795,25 +1807,50 @@
       output.connect(context.destination);
       const base = context.currentTime;
       const cueOutput = output;
-      // Each repeat is the complete rising two-tone alert.
+      // Each voice is one count, regardless of how many notes it contains.
+      const [low, high] = notes;
+      const voices = {
+        bitone: [
+          { hz: low, duration: 0.29 },
+          { hz: high, offset: 0.36, duration: 0.43 },
+        ],
+        trill: [{ hz: 1800, type: 'triangle', duration: 0.6, trill: true }],
+        bell: [
+          { hz: low, peak: 0.11, duration: 0.8, decay: true },
+          { hz: low * 2.71, peak: 0.05, duration: 0.34, decay: true },
+        ],
+        buzzer: [{ hz: low * 0.75, type: 'square', peak: 0.08, duration: 0.32 }],
+        whistle: [{ hz: high, sweep: high * 1.45, duration: 0.48 }],
+      };
+      const voice = voices[choice.value] || voices.bitone;
+      let remaining = repeats * voice.length;
       for (let n = 0; n < repeats; n++) {
-        notes.forEach((hz, i) => {
+        for (const note of voice) {
           const tone = context.createOscillator();
           const gain = context.createGain();
-          const time = base + n * 0.95 + i * 0.36;
-          const end = time + (i === 0 ? 0.29 : 0.43);
-          tone.frequency.value = hz;
+          const time = base + n * 0.95 + (note.offset || 0);
+          const end = time + note.duration;
+          const peak = note.peak ?? 0.16;
+          tone.type = note.type || 'sine';
+          tone.frequency.setValueAtTime(note.hz, time);
+          if (note.trill) {
+            for (let i = 1; i < 6; i++) tone.frequency.setValueAtTime(i % 2 ? 2400 : 1800, time + i * 0.1);
+          }
+          if (note.sweep) {
+            tone.frequency.linearRampToValueAtTime(note.sweep, time + 0.28);
+            tone.frequency.linearRampToValueAtTime(note.hz, end);
+          }
           gain.gain.setValueAtTime(0, time);
-          gain.gain.linearRampToValueAtTime(0.16, time + 0.012);
-          gain.gain.linearRampToValueAtTime(0.11, end - 0.12);
+          gain.gain.linearRampToValueAtTime(peak, time + 0.012);
+          if (!note.decay) gain.gain.linearRampToValueAtTime(peak * 0.6875, end - 0.12);
           gain.gain.exponentialRampToValueAtTime(0.0001, end);
           tone.connect(gain).connect(cueOutput);
-          if (n === repeats - 1 && i === notes.length - 1) {
-            tone.onended = () => { if (output === cueOutput) stopCue(); };
-          }
+          tone.onended = () => {
+            if (--remaining === 0 && output === cueOutput) stopCue();
+          };
           tone.start(time);
           tone.stop(end);
-        });
+        }
       }
     }
 
@@ -1850,7 +1887,7 @@
         session?.workoutTimer?.pausedAt ||
         (session?.workoutTimer?.endedAt && state.unlockedHistory !== session.id);
       if (muted || start !== watch.startedAt || elapsedMs < previousMs) {
-        stopCue();
+        if (!preview) stopCue();
       } else {
         // Skip missed cues after a suspended tab, and never replay a threshold.
         const cue = crossedCue(previousMs, elapsedMs);

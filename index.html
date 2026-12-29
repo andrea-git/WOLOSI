@@ -251,6 +251,7 @@ html[data-theme=dark] .app #exerciseList .exercise-card:not(.day-summary){backgr
 #exerciseList .history-main{font-size:11px;font-weight:500;white-space:normal;line-height:1.1}
 #exerciseList .history-rir{font-size:9px;line-height:1}
 #exerciseList .history-stack{gap:1px}
+#restSoundChoice{display:block;width:118px;max-width:100%;margin-top:5px;padding:4px 6px;min-height:32px;border-radius:8px;cursor:pointer}
 #restSoundToggle{display:grid;place-items:center;padding:0}
 #restSoundToggle[aria-checked=true] .sound-off,#restSoundToggle[aria-checked=false] .sound-on{display:none}
 #restSoundToggle .sound-off{stroke:#ef4444}
@@ -318,6 +319,13 @@ html[data-theme] .analytics-dialog.analytics-trend .analytics-groups button[aria
     <header class="topbar">
       <div>
         <h1>Workout Logbook</h1>
+        <select id="restSoundChoice" aria-label="Suono di recupero">
+          <option value="bitone">Bitonale</option>
+          <option value="trill">Trillo</option>
+          <option value="bell">Campana</option>
+          <option value="buzzer">Cicalino</option>
+          <option value="whistle">Fischio</option>
+        </select>
 
       </div>
       <div class="sync-wrap"><span id="syncStatus" class="sync-status">Cloud…</span><div class="actions">
@@ -562,7 +570,7 @@ html[data-theme] .analytics-dialog.analytics-trend .analytics-groups button[aria
     </div>
   </div>
 
-  <script src="./app.js?v=10.38-rest-bitone" defer></script>
+  <script src="./app.js?v=10.39-rest-sounds" defer></script>
 <script src="./youtube-player.js?v=5-camera" defer></script>
 </body>
 </html>
