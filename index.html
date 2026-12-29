@@ -251,9 +251,6 @@ html[data-theme=dark] .app #exerciseList .exercise-card:not(.day-summary){backgr
 #exerciseList .history-main{font-size:11px;font-weight:500;white-space:normal;line-height:1.1}
 #exerciseList .history-rir{font-size:9px;line-height:1}
 #exerciseList .history-stack{gap:1px}
-#restAudioTest:not([hidden]){display:flex;align-items:center;gap:12px;margin:6px 0 10px;font-size:13px;font-weight:600}
-#tryRestSound{background:#ffcf56;color:#172132;border:none;border-radius:8px;padding:8px 12px;font-weight:700}
-#restAudioStatus:not(:empty){position:fixed;top:22%;left:50%;transform:translateX(-50%);z-index:9999;pointer-events:none;background:#ffcf56;color:#172132;padding:10px 16px;border-radius:12px;font-size:16px;text-align:center;white-space:nowrap;box-shadow:0 3px 14px #0004}
 #restSoundToggle{display:grid;place-items:center;padding:0}
 #restSoundToggle[aria-checked=true] .sound-off,#restSoundToggle[aria-checked=false] .sound-on{display:none}
 #restSoundToggle .sound-off{stroke:#ef4444}
@@ -341,11 +338,6 @@ html[data-theme] .analytics-dialog.analytics-trend .analytics-groups button[aria
       </div></div>
     </header>
 
-    <div id="restAudioTest" hidden>
-      <button type="button" id="tryRestSound">Prova 25 s</button>
-      <span id="restTestProgress">5 · 10 · 15 · 20 · 25 s</span>
-      <output id="restAudioStatus" role="status"></output>
-    </div>
     <details id="youtubePanel" class="youtube-panel">
   <summary><span style="color:#e54848">▶</span> YouTube <span style="font-size:11px;font-weight:500;opacity:.7">Player</span></summary>
   <form id="ytForm" class="yt-form"><input id="ytQuery" type="search" placeholder="Cerca o incolla link YouTube" aria-label="Cerca video YouTube" required><button type="submit">Cerca</button></form>
@@ -570,7 +562,7 @@ html[data-theme] .analytics-dialog.analytics-trend .analytics-groups button[aria
     </div>
   </div>
 
-  <script src="./app.js?v=10.35-rest-sequence" defer></script>
+  <script src="./app.js?v=10.36-rest-count" defer></script>
 <script src="./youtube-player.js?v=5-camera" defer></script>
 </body>
 </html>

@@ -1759,29 +1759,17 @@
     const button = document.getElementById('restSoundToggle');
     const storageKey = 'workout-logbook:rest-sound';
     const testRestAlerts = true;
-    const thresholds = testRestAlerts ? [5, 10, 15, 20, 25] : [45, 60, 90, 120, 150, 240];
+    const thresholds = testRestAlerts ? [5, 10, 15, 20] : [45, 60, 90, 120, 150, 240];
     const cues = thresholds.map((at, index) => ({
-      at,
+      at, repeats: index + 1,
       notes: [880 + 80 * index, 1320 + 120 * index],
     }));
     let enabled = true;
     try { enabled = localStorage.getItem(storageKey) !== 'off'; } catch {}
-    const testPanel = document.getElementById('restAudioTest');
-    const status = document.getElementById('restAudioStatus');
-    testPanel.hidden = !testRestAlerts;
-    let context, output, start, previousMs = 0;
-    let request = 0, statusTimer, preview = false;
-
-    function report(message) {
-      if (!testRestAlerts) return;
-      clearTimeout(statusTimer);
-      status.textContent = message;
-      statusTimer = setTimeout(() => { status.textContent = ''; }, 2500);
-    }
+    let context, output, start, previousMs = 0, request = 0;
 
     function stopCue() {
       request++;
-      preview = false;
       output?.disconnect();
       output = null;
     }
@@ -1797,70 +1785,35 @@
       } catch { return false; }
     }
 
-    async function play(cue, testing = false) {
+    async function play({ notes, repeats }) {
       stopCue();
-      preview = testing;
       const token = request;
-      const label = testing ? 'Prova · ' + progress.textContent : 'Recupero ' + cue.at + ' s';
       const deadline = Date.now() + 1200;
-      const timeout = setTimeout(() => {
-        if (token !== request) return;
-        stopCue();
-        report(label + ' · Audio sospeso');
-      }, 1200);
-      const ready = await unlock();
-      clearTimeout(timeout);
-      if (token !== request || Date.now() > deadline) return;
-      if (!ready) {
-        stopCue();
-        report(label + ' · Audio bloccato');
-        return;
-      }
-      try {
-        sound(cue.notes);
-        report(label + ' · ♪');
-      } catch {
-        stopCue();
-        report(label + ' · Errore audio');
-      }
-    }
-
-    function sound(notes) {
+      if (!await unlock() || token !== request || Date.now() > deadline) return;
       output = context.createGain();
       output.connect(context.destination);
       const base = context.currentTime;
       const cueOutput = output;
-      notes.forEach((hz, i) => {
-        const tone = context.createOscillator();
-        const gain = context.createGain();
-        const time = base + i * 0.36;
-        const end = time + (i === 0 ? 0.29 : 0.43);
-        tone.frequency.value = hz;
-        gain.gain.setValueAtTime(0, time);
-        gain.gain.linearRampToValueAtTime(0.16, time + 0.012);
-        gain.gain.linearRampToValueAtTime(0.11, end - 0.12);
-        gain.gain.exponentialRampToValueAtTime(0.0001, end);
-        tone.connect(gain).connect(cueOutput);
-        if (i === notes.length - 1) {
-          tone.onended = () => { if (output === cueOutput) stopCue(); };
-        }
-        tone.start(time);
-        tone.stop(end);
-      });
-    }
-
-    const testButton = document.getElementById('tryRestSound');
-    const progress = document.getElementById('restTestProgress');
-    const idleText = progress.textContent;
-    let testTimer = null;
-
-    function stopTest(cancelSound = true) {
-      if (testTimer === null) return;
-      clearInterval(testTimer);
-      testTimer = null;
-      testButton.textContent = 'Prova 25 s';
-      progress.textContent = idleText;
-      if (cancelSound && preview) stopCue();
+      // Each repeat is the complete rising two-tone alert.
+      for (let n = 0; n < repeats; n++) {
+        notes.forEach((hz, i) => {
+          const tone = context.createOscillator();
+          const gain = context.createGain();
+          const time = base + n * 0.95 + i * 0.36;
+          const end = time + (i === 0 ? 0.29 : 0.43);
+          tone.frequency.value = hz;
+          gain.gain.setValueAtTime(0, time);
+          gain.gain.linearRampToValueAtTime(0.16, time + 0.012);
+          gain.gain.linearRampToValueAtTime(0.11, end - 0.12);
+          gain.gain.exponentialRampToValueAtTime(0.0001, end);
+          tone.connect(gain).connect(cueOutput);
+          if (n === repeats - 1 && i === notes.length - 1) {
+            tone.onended = () => { if (output === cueOutput) stopCue(); };
+          }
+          tone.start(time);
+          tone.stop(end);
+        });
+      }
     }
 
     function crossedCue(previous, elapsed) {
@@ -1879,24 +1832,7 @@
       renderButton();
       previousMs = stopwatchElapsedMs();
       if (enabled) unlock();
-      else { stopTest(); stopCue(); }
-    });
-    testButton.addEventListener('click', () => {
-      if (testTimer !== null) { stopTest(); return; }
-      if (!enabled) button.click();
-      const origin = Date.now();
-      let previous = 0;
-      testButton.textContent = 'Ferma prova';
-      progress.textContent = '0 / 25 s';
-      play(cues[0], true);
-      testTimer = setInterval(() => {
-        const elapsed = Date.now() - origin;
-        const cue = crossedCue(previous, elapsed);
-        previous = elapsed;
-        progress.textContent = Math.floor(elapsed / 1000) + ' / 25 s';
-        if (cue) play(cue, true);
-        if (elapsed >= 25000) stopTest(false);
-      }, 100);
+      else stopCue();
     });
     // Safari requires a user gesture before the first sound.
     for (const event of ['touchend', 'click', 'keydown', 'input']) {
@@ -1911,13 +1847,12 @@
       const session = state.store.sessions.find(s => s.id === sessionKey());
       const muted = !enabled || !watch.running || isHistorical() ||
         session?.workoutTimer?.pausedAt || session?.workoutTimer?.endedAt;
-      if (watch.running && start !== watch.startedAt) stopTest();
       if (muted || start !== watch.startedAt || elapsedMs < previousMs) {
-        if (!preview) stopCue();
+        stopCue();
       } else {
         // Skip missed cues after a suspended tab, and never replay a threshold.
         const cue = crossedCue(previousMs, elapsedMs);
-        if (cue && testTimer === null) play(cue);
+        if (cue) play(cue);
       }
       previousMs = elapsedMs;
       start = watch.startedAt;
