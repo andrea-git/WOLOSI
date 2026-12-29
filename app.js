@@ -1801,7 +1801,7 @@
       stopCue();
       preview = testing;
       const token = request;
-      const label = testing ? 'Prova' : 'Recupero ' + cue.at + ' s';
+      const label = testing ? 'Prova · ' + progress.textContent : 'Recupero ' + cue.at + ' s';
       const deadline = Date.now() + 1200;
       const timeout = setTimeout(() => {
         if (token !== request) return;
@@ -1849,6 +1849,25 @@
       });
     }
 
+    const testButton = document.getElementById('tryRestSound');
+    const progress = document.getElementById('restTestProgress');
+    const idleText = progress.textContent;
+    let testTimer = null;
+
+    function stopTest(cancelSound = true) {
+      if (testTimer === null) return;
+      clearInterval(testTimer);
+      testTimer = null;
+      testButton.textContent = 'Prova 25 s';
+      progress.textContent = idleText;
+      if (cancelSound && preview) stopCue();
+    }
+
+    function crossedCue(previous, elapsed) {
+      return cues.find(({ at }) => previous < at * 1000 &&
+        elapsed >= at * 1000 && elapsed - at * 1000 < 2000);
+    }
+
     function renderButton() {
       button.setAttribute('aria-checked', String(enabled));
       button.title = enabled ? 'Disattiva suoni recupero' : 'Attiva suoni recupero';
@@ -1860,11 +1879,24 @@
       renderButton();
       previousMs = stopwatchElapsedMs();
       if (enabled) unlock();
-      else stopCue();
+      else { stopTest(); stopCue(); }
     });
-    document.getElementById('tryRestSound').addEventListener('click', () => {
+    testButton.addEventListener('click', () => {
+      if (testTimer !== null) { stopTest(); return; }
       if (!enabled) button.click();
+      const origin = Date.now();
+      let previous = 0;
+      testButton.textContent = 'Ferma prova';
+      progress.textContent = '0 / 25 s';
       play(cues[0], true);
+      testTimer = setInterval(() => {
+        const elapsed = Date.now() - origin;
+        const cue = crossedCue(previous, elapsed);
+        previous = elapsed;
+        progress.textContent = Math.floor(elapsed / 1000) + ' / 25 s';
+        if (cue) play(cue, true);
+        if (elapsed >= 25000) stopTest(false);
+      }, 100);
     });
     // Safari requires a user gesture before the first sound.
     for (const event of ['touchend', 'click', 'keydown', 'input']) {
@@ -1879,13 +1911,13 @@
       const session = state.store.sessions.find(s => s.id === sessionKey());
       const muted = !enabled || !watch.running || isHistorical() ||
         session?.workoutTimer?.pausedAt || session?.workoutTimer?.endedAt;
+      if (watch.running && start !== watch.startedAt) stopTest();
       if (muted || start !== watch.startedAt || elapsedMs < previousMs) {
         if (!preview) stopCue();
       } else {
         // Skip missed cues after a suspended tab, and never replay a threshold.
-        const cue = cues.find(({ at }) => previousMs < at * 1000 &&
-          elapsedMs >= at * 1000 && elapsedMs - at * 1000 < 2000);
-        if (cue) play(cue);
+        const cue = crossedCue(previousMs, elapsedMs);
+        if (cue && testTimer === null) play(cue);
       }
       previousMs = elapsedMs;
       start = watch.startedAt;
