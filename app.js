@@ -1693,10 +1693,16 @@
     return seconds === null ? '' : formatStopwatch(seconds * 1000);
   }
 
-  function restoreRestClock(session) {
+  function restoreRestClock(session, forceReset = false) {
+    // Drop obsolete timers after a set removal or a reload from an older version.
+    const saved = session.restClock;
+    if (saved && !isHistorical() && saved.index >= session.exercises[saved.exerciseId]?.setCount - 1) {
+      delete session.restClock;
+      forceReset = true;
+    }
     const clock = isHistorical() ? null : session.restClock;
     const watch = state.stopwatch;
-    if (!clock && watch.sessionId === session.id && !watch.owner) return;
+    if (!forceReset && !clock && watch.sessionId === session.id && !watch.owner) return;
     Object.assign(watch, {
       sessionId: session.id, owner: clock?.exerciseId,
       elapsedMs: clock?.elapsedMs ?? 0, startedAt: clock?.startedAt ?? null,
@@ -1733,8 +1739,10 @@
       const elapsed = clock.elapsedMs + (clock.startedAt ? now - clock.startedAt : 0);
       log.timings[i-1] = { ...log.timings[i-1], afterMs: Math.max(0, elapsed) };
     }
-    session.restClock = { exerciseId, index: i, startedAt: now, elapsedMs: 0 };
-    restoreRestClock(session);
+    const lastSet = i >= log.setCount - 1;
+    if (lastSet) delete session.restClock;
+    else session.restClock = { exerciseId, index: i, startedAt: now, elapsedMs: 0 };
+    restoreRestClock(session, lastSet);
     refreshRestLabels(log, exerciseId, i);
   }
 
