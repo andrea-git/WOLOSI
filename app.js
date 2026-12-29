@@ -1760,17 +1760,14 @@
     const storageKey = 'workout-logbook:rest-sound';
     const cues = [45, 60, 90, 120, 150, 240].map((at, index) => ({
       at,
-      notes: Array(index + 1).fill(660 + 150 * index),
+      notes: [880 + 80 * index, 1320 + 120 * index],
     }));
     let enabled = true;
     try { enabled = localStorage.getItem(storageKey) !== 'off'; } catch {}
-    let context, output, start, cueTimer, previousMs = 0;
+    let context, output, start, previousMs = 0;
 
     function stopCue() {
-      if (!output) return;
-      clearTimeout(cueTimer);
-      document.dispatchEvent(new Event('wolosi:rest-cue-end'));
-      output.disconnect();
+      output?.disconnect();
       output = null;
     }
 
@@ -1789,21 +1786,24 @@
       stopCue();
       output = context.createGain();
       output.connect(context.destination);
-      document.dispatchEvent(new Event('wolosi:rest-cue'));
-      // Allow the iframe to adjust volume before the first beep.
-      const base = context.currentTime + 0.1;
-      cueTimer = setTimeout(stopCue, Math.max(1500, notes.length * 250 + 100));
+      const base = context.currentTime;
+      const cueOutput = output;
       notes.forEach((hz, i) => {
         const tone = context.createOscillator();
         const gain = context.createGain();
-        const time = base + i * 0.25;
+        const time = base + i * 0.36;
+        const end = time + (i === 0 ? 0.29 : 0.43);
         tone.frequency.value = hz;
         gain.gain.setValueAtTime(0, time);
         gain.gain.linearRampToValueAtTime(0.16, time + 0.012);
-        gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.16);
-        tone.connect(gain).connect(output);
+        gain.gain.linearRampToValueAtTime(0.11, end - 0.12);
+        gain.gain.exponentialRampToValueAtTime(0.0001, end);
+        tone.connect(gain).connect(cueOutput);
+        if (i === notes.length - 1) {
+          tone.onended = () => { if (output === cueOutput) stopCue(); };
+        }
         tone.start(time);
-        tone.stop(time + 0.17);
+        tone.stop(end);
       });
     }
 
