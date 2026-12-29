@@ -1768,8 +1768,7 @@
       try { localStorage.setItem(choiceKey, choice.value); } catch {}
       if (enabled) play(cues[0], true);
     });
-    const testRestAlerts = true;
-    const thresholds = testRestAlerts ? [5, 10, 15, 20] : [45, 60, 90, 120, 150, 240];
+    const thresholds = [45, 60, 90, 120, 150, 240];
     const cues = thresholds.map((at, index) => ({
       at, repeats: index + 1,
       notes: [880 + 80 * index, 1320 + 120 * index],
