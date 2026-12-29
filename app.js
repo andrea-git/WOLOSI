@@ -1760,10 +1760,8 @@
     const storageKey = 'workout-logbook:rest-sound';
     const testRestAlerts = true;
     const thresholds = testRestAlerts ? [5, 10, 15, 20] : [45, 60, 90, 120, 150, 240];
-    const cues = thresholds.map((at, index) => ({
-      at, repeats: index + 1,
-      notes: [880 + 80 * index, 1320 + 120 * index],
-    }));
+    const cues = thresholds.map((at, index) => ({ at, repeats: index + 1 }));
+    const trill = [1800, 2400, 1800, 2400, 1800, 2400];
     let enabled = true;
     try { enabled = localStorage.getItem(storageKey) !== 'off'; } catch {}
     let context, output, start, previousMs = 0, request = 0;
@@ -1785,7 +1783,7 @@
       } catch { return false; }
     }
 
-    async function play({ notes, repeats }) {
+    async function play({ repeats }) {
       stopCue();
       const token = request;
       const deadline = Date.now() + 1200;
@@ -1794,25 +1792,24 @@
       output.connect(context.destination);
       const base = context.currentTime;
       const cueOutput = output;
-      // Each repeat is the complete rising two-tone alert.
+      // One oscillator per trill, with a clear gap between repetitions.
       for (let n = 0; n < repeats; n++) {
-        notes.forEach((hz, i) => {
-          const tone = context.createOscillator();
-          const gain = context.createGain();
-          const time = base + n * 0.95 + i * 0.36;
-          const end = time + (i === 0 ? 0.29 : 0.43);
-          tone.frequency.value = hz;
-          gain.gain.setValueAtTime(0, time);
-          gain.gain.linearRampToValueAtTime(0.16, time + 0.012);
-          gain.gain.linearRampToValueAtTime(0.11, end - 0.12);
-          gain.gain.exponentialRampToValueAtTime(0.0001, end);
-          tone.connect(gain).connect(cueOutput);
-          if (n === repeats - 1 && i === notes.length - 1) {
-            tone.onended = () => { if (output === cueOutput) stopCue(); };
-          }
-          tone.start(time);
-          tone.stop(end);
-        });
+        const tone = context.createOscillator();
+        const gain = context.createGain();
+        const time = base + n * 0.85;
+        const end = time + trill.length * 0.10;
+        tone.type = 'triangle';
+        trill.forEach((hz, i) => tone.frequency.setValueAtTime(hz, time + i * 0.10));
+        gain.gain.setValueAtTime(0, time);
+        gain.gain.linearRampToValueAtTime(0.16, time + 0.005);
+        gain.gain.linearRampToValueAtTime(0.14, end - 0.04);
+        gain.gain.linearRampToValueAtTime(0, end);
+        tone.connect(gain).connect(cueOutput);
+        if (n === repeats - 1) {
+          tone.onended = () => { if (output === cueOutput) stopCue(); };
+        }
+        tone.start(time);
+        tone.stop(end);
       }
     }
 
