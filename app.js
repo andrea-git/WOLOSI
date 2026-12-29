@@ -2915,7 +2915,7 @@
     if (reset) {
       reset.hidden = isHistorical() || !canLockSession();
       reset.disabled = state.cloudBusy;
-      reset.textContent = 'Ripristina ' + state.activeDayId + ' di oggi';
+      reset.textContent = 'Azzera ' + state.activeDayId + ' di oggi';
     }
     const pending = pendingSync();
     const dirty = hasPending(pending);
