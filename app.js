@@ -1758,7 +1758,9 @@
   function setupRestAlerts() {
     const button = document.getElementById('restSoundToggle');
     const storageKey = 'workout-logbook:rest-sound';
-    const cues = [45, 60, 90, 120, 150, 240].map((at, index) => ({
+    const testRestAlerts = true;
+    const thresholds = testRestAlerts ? [5, 10, 15, 20, 25] : [45, 60, 90, 120, 150, 240];
+    const cues = thresholds.map((at, index) => ({
       at,
       notes: [880 + 80 * index, 1320 + 120 * index],
     }));
