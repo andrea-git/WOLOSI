@@ -1764,10 +1764,13 @@
     }));
     let enabled = true;
     try { enabled = localStorage.getItem(storageKey) !== 'off'; } catch {}
-    let context, output, start, previousMs = 0;
+    let context, output, start, cueTimer, previousMs = 0;
 
     function stopCue() {
-      output?.disconnect();
+      if (!output) return;
+      clearTimeout(cueTimer);
+      document.dispatchEvent(new Event('wolosi:rest-cue-end'));
+      output.disconnect();
       output = null;
     }
 
@@ -1786,7 +1789,10 @@
       stopCue();
       output = context.createGain();
       output.connect(context.destination);
-      const base = context.currentTime;
+      document.dispatchEvent(new Event('wolosi:rest-cue'));
+      // Allow the iframe to adjust volume before the first beep.
+      const base = context.currentTime + 0.1;
+      cueTimer = setTimeout(stopCue, Math.max(1500, notes.length * 250 + 100));
       notes.forEach((hz, i) => {
         const tone = context.createOscillator();
         const gain = context.createGain();
