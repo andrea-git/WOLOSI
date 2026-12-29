@@ -1766,26 +1766,66 @@
     }));
     let enabled = true;
     try { enabled = localStorage.getItem(storageKey) !== 'off'; } catch {}
+    const testPanel = document.getElementById('restAudioTest');
+    const status = document.getElementById('restAudioStatus');
+    testPanel.hidden = !testRestAlerts;
     let context, output, start, previousMs = 0;
+    let request = 0, statusTimer, preview = false;
+
+    function report(message) {
+      if (!testRestAlerts) return;
+      clearTimeout(statusTimer);
+      status.textContent = message;
+      statusTimer = setTimeout(() => { status.textContent = ''; }, 2500);
+    }
 
     function stopCue() {
+      request++;
+      preview = false;
       output?.disconnect();
       output = null;
     }
 
-    function unlock() {
-      if (!enabled) return;
+    async function unlock() {
+      if (!enabled) return false;
       const Audio = window.AudioContext || window.webkitAudioContext;
       if (!Audio) return;
       try {
         if (!context || context.state === 'closed') context = new Audio();
-        if (context.state !== 'running') context.resume().catch(() => {});
-      } catch { /* Audio availability must never block the timer. */ }
+        if (context.state !== 'running') await context.resume();
+        return context.state === 'running';
+      } catch { return false; }
     }
 
-    function play(notes) {
-      if (context?.state !== 'running') return;
+    async function play(cue, testing = false) {
       stopCue();
+      preview = testing;
+      const token = request;
+      const label = testing ? 'Prova' : 'Recupero ' + cue.at + ' s';
+      const deadline = Date.now() + 1200;
+      const timeout = setTimeout(() => {
+        if (token !== request) return;
+        stopCue();
+        report(label + ' · Audio sospeso');
+      }, 1200);
+      const ready = await unlock();
+      clearTimeout(timeout);
+      if (token !== request || Date.now() > deadline) return;
+      if (!ready) {
+        stopCue();
+        report(label + ' · Audio bloccato');
+        return;
+      }
+      try {
+        sound(cue.notes);
+        report(label + ' · ♪');
+      } catch {
+        stopCue();
+        report(label + ' · Errore audio');
+      }
+    }
+
+    function sound(notes) {
       output = context.createGain();
       output.connect(context.destination);
       const base = context.currentTime;
@@ -1822,12 +1862,16 @@
       if (enabled) unlock();
       else stopCue();
     });
+    document.getElementById('tryRestSound').addEventListener('click', () => {
+      if (!enabled) button.click();
+      play(cues[0], true);
+    });
     // Safari requires a user gesture before the first sound.
     for (const event of ['touchend', 'click', 'keydown', 'input']) {
       document.addEventListener(event, e => {
         if (!button.contains(e.target) && (state.stopwatch.running ||
             e.target.closest?.('.today-set, .stopwatch, .copy-last-btn, #workoutStartBtn'))) unlock();
-      });
+      }, { capture: true });
     }
 
     return (elapsedMs) => {
@@ -1836,12 +1880,12 @@
       const muted = !enabled || !watch.running || isHistorical() ||
         session?.workoutTimer?.pausedAt || session?.workoutTimer?.endedAt;
       if (muted || start !== watch.startedAt || elapsedMs < previousMs) {
-        stopCue();
+        if (!preview) stopCue();
       } else {
         // Skip missed cues after a suspended tab, and never replay a threshold.
         const cue = cues.find(({ at }) => previousMs < at * 1000 &&
           elapsedMs >= at * 1000 && elapsedMs - at * 1000 < 2000);
-        if (cue) play(cue.notes);
+        if (cue) play(cue);
       }
       previousMs = elapsedMs;
       start = watch.startedAt;
