@@ -1846,7 +1846,8 @@
       const watch = state.stopwatch;
       const session = state.store.sessions.find(s => s.id === sessionKey());
       const muted = !enabled || !watch.running || isHistorical() ||
-        session?.workoutTimer?.pausedAt || session?.workoutTimer?.endedAt;
+        session?.workoutTimer?.pausedAt ||
+        (session?.workoutTimer?.endedAt && state.unlockedHistory !== session.id);
       if (muted || start !== watch.startedAt || elapsedMs < previousMs) {
         stopCue();
       } else {
