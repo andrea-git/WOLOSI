@@ -471,7 +471,12 @@ html[data-theme] .analytics-dialog.analytics-trend .analytics-groups button[aria
         <div class="stopwatch">
           <span class="stopwatch-display">00:00</span>
           <button type="button" class="stopwatch-go" title="Avvia">▶</button>
-          <button type="button" class="stopwatch-pause" title="Pausa">Ⅱ</button>
+          <button type="button" class="stopwatch-pause" title="Pausa" aria-label="Pausa">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="display:block;margin:auto">
+              <rect x="3" y="1" width="4" height="14" rx="1"/>
+              <rect x="9" y="1" width="4" height="14" rx="1"/>
+            </svg>
+          </button>
           <button type="button" class="stopwatch-reset" title="Azzera e riparti">↺</button>
         </div>
         <div class="set-row-controls">
