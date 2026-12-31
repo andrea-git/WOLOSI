@@ -1787,71 +1787,80 @@
 
     const test = document.getElementById('duckTest');
     const result = document.getElementById('duckResult');
-    let restoreVolume, testTimeout, reportTimeout;
+    let restoreAudio, testTimeout, reportTimeout;
+
+    const retry = document.getElementById('restoreYT');
+    function unmute(player, message) {
+      try { player.unMute(); } catch {}
+      clearTimeout(reportTimeout);
+      reportTimeout = setTimeout(() => {
+        if (window.wolosiYouTubePlayer?.() !== player) {
+          result.textContent = '';
+          return;
+        }
+        try {
+          if (player.isMuted() === false) {
+            result.textContent = player.getPlayerState() === 2 ? 'Premi Play su YouTube' : message;
+            return;
+          }
+        } catch {}
+        result.textContent = 'Verifica audio YouTube';
+        retry.hidden = false;
+        retry.onclick = () => {
+          retry.hidden = true;
+          if (window.wolosiYouTubePlayer?.() === player) unmute(player, 'Audio YT attivo');
+        };
+      }, 400);
+    }
 
     function finishTest() {
-      if (!restoreVolume) return;
+      if (!restoreAudio) return;
       clearTimeout(testTimeout);
-      try { restoreVolume(); } catch { result.textContent = 'Verifica il volume YouTube'; }
-      restoreVolume = null;
-      test.textContent = 'Prova ducking';
+      try { restoreAudio(); } catch { result.textContent = 'Verifica il volume YouTube'; }
+      restoreAudio = null;
+      test.textContent = 'Prova muto';
       test.disabled = !enabled;
     }
 
     test.addEventListener('click', async () => {
-      if (!enabled || restoreVolume) return;
+      if (!enabled || restoreAudio) return;
       if (output && !preview) {
         alert('Attendi la fine del segnale di recupero.');
         return;
       }
       stopCue();
       const token = request;
-      clearTimeout(reportTimeout);
       const player = window.wolosiYouTubePlayer?.();
       try {
         if (!player || player.getPlayerState() !== 1) {
           result.textContent = 'Avvia YouTube in WOLOSI';
           return;
         }
-        const before = player.getVolume();
-        if (!Number.isFinite(before)) throw new Error();
-        if (player.isMuted() || before < 2) {
-          result.textContent = 'Alza il volume YouTube';
+        if (player.isMuted()) {
+          result.textContent = 'YouTube già muto';
           return;
         }
-        const target = Math.max(1, Math.round(before * 0.3));
-        const read = () => {
-          try {
-            const value = player.getVolume();
-            if (Number.isFinite(value)) return value;
-          } catch {}
-          return '?';
-        };
-        let during = '?';
+        clearTimeout(reportTimeout);
+        retry.hidden = true;
+        let muted = false;
         const sample = setTimeout(() => {
-          during = read();
-          result.textContent = 'YT ' + before + ' → ' + during;
-        }, 650);
-        restoreVolume = () => {
+          try { muted = player.isMuted(); } catch {}
+          result.textContent = muted ? 'YT in muto' : 'Muto non rilevato';
+        }, 500);
+        restoreAudio = () => {
           clearTimeout(sample);
-          if (during === '?') during = read();
-          player.setVolume(before);
-          reportTimeout = setTimeout(() => {
-            const after = read();
-            result.textContent = 'YT ' + before + ' → ' + during + ' → ' + after +
-              (after !== before ? ' · Verifica volume' : '');
-          }, 350);
+          unmute(player, muted ? 'YT attivo → muto → attivo' : 'Muto non rilevato');
         };
-        result.textContent = 'YT ' + before + ' → …';
-        player.setVolume(target);
+        result.textContent = 'Prova in corso…';
+        player.mute();
       } catch {
         finishTest();
-        result.textContent = 'Volume YT non disponibile';
+        result.textContent = 'Verifica audio YouTube';
         return;
       }
       test.disabled = true;
       test.textContent = 'In prova…';
-      testTimeout = setTimeout(stopCue, 1500);
+      testTimeout = setTimeout(stopCue, 1150);
       try {
         await play(cues[0], true, true);
         if (token === request && !output) throw new Error();
@@ -1862,9 +1871,9 @@
         }
       }
     });
-    window.addEventListener('pagehide', () => { if (restoreVolume) stopCue(); });
+    window.addEventListener('pagehide', () => { if (restoreAudio) stopCue(); });
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden && restoreVolume) stopCue();
+      if (document.hidden && restoreAudio) stopCue();
     });
 
     function stopCue() {
@@ -1895,7 +1904,7 @@
       output = context.createGain();
       output.gain.value = Math.SQRT2; // +3 dB on rest cues only
       output.connect(context.destination);
-      const base = context.currentTime + (testing ? 0.25 : 0);
+      const base = context.currentTime + (testing ? 0.15 : 0);
       const cueOutput = output;
       // Each voice is one count, regardless of how many notes it contains.
       const [low, high] = notes;
@@ -1950,7 +1959,7 @@
     }
 
     function renderButton() {
-      test.disabled = !enabled || !!restoreVolume;
+      test.disabled = !enabled || !!restoreAudio;
       button.setAttribute('aria-checked', String(enabled));
       button.title = enabled ? 'Disattiva suoni recupero' : 'Attiva suoni recupero';
     }
