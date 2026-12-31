@@ -1786,40 +1786,72 @@
     let context, output, start, previousMs = 0, request = 0, preview = false;
 
     const test = document.getElementById('duckTest');
-    let restoreSession, testTimeout;
+    const result = document.getElementById('duckResult');
+    let restoreVolume, testTimeout, reportTimeout;
 
     function finishTest() {
-      if (!restoreSession) return;
+      if (!restoreVolume) return;
       clearTimeout(testTimeout);
-      try { restoreSession(); } catch {}
-      restoreSession = null;
+      try { restoreVolume(); } catch { result.textContent = 'Verifica il volume YouTube'; }
+      restoreVolume = null;
       test.textContent = 'Prova ducking';
       test.disabled = !enabled;
     }
 
     test.addEventListener('click', async () => {
-      if (!enabled || restoreSession) return;
+      if (!enabled || restoreVolume) return;
       if (output && !preview) {
         alert('Attendi la fine del segnale di recupero.');
         return;
       }
       stopCue();
       const token = request;
+      clearTimeout(reportTimeout);
+      const player = window.wolosiYouTubePlayer?.();
       try {
-        const session = navigator.audioSession;
-        if (!session || !session.type) throw new Error();
-        const previous = session.type;
-        restoreSession = () => { session.type = previous; };
-        session.type = 'transient';
-        if (session.type !== 'transient') throw new Error();
+        if (!player || player.getPlayerState() !== 1) {
+          result.textContent = 'Avvia YouTube in WOLOSI';
+          return;
+        }
+        const before = player.getVolume();
+        if (!Number.isFinite(before)) throw new Error();
+        if (player.isMuted() || before < 2) {
+          result.textContent = 'Alza il volume YouTube';
+          return;
+        }
+        const target = Math.max(1, Math.round(before * 0.3));
+        const read = () => {
+          try {
+            const value = player.getVolume();
+            if (Number.isFinite(value)) return value;
+          } catch {}
+          return '?';
+        };
+        let during = '?';
+        const sample = setTimeout(() => {
+          during = read();
+          result.textContent = 'YT ' + before + ' → ' + during;
+        }, 650);
+        restoreVolume = () => {
+          clearTimeout(sample);
+          if (during === '?') during = read();
+          player.setVolume(before);
+          reportTimeout = setTimeout(() => {
+            const after = read();
+            result.textContent = 'YT ' + before + ' → ' + during + ' → ' + after +
+              (after !== before ? ' · Verifica volume' : '');
+          }, 350);
+        };
+        result.textContent = 'YT ' + before + ' → …';
+        player.setVolume(target);
       } catch {
         finishTest();
-        alert('Questo browser non supporta la prova di ducking audio.');
+        result.textContent = 'Volume YT non disponibile';
         return;
       }
       test.disabled = true;
       test.textContent = 'In prova…';
-      testTimeout = setTimeout(stopCue, 2500);
+      testTimeout = setTimeout(stopCue, 1500);
       try {
         await play(cues[0], true, true);
         if (token === request && !output) throw new Error();
@@ -1830,9 +1862,9 @@
         }
       }
     });
-    window.addEventListener('pagehide', () => { if (restoreSession) stopCue(); });
+    window.addEventListener('pagehide', () => { if (restoreVolume) stopCue(); });
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden && restoreSession) stopCue();
+      if (document.hidden && restoreVolume) stopCue();
     });
 
     function stopCue() {
@@ -1863,7 +1895,7 @@
       output = context.createGain();
       output.gain.value = Math.SQRT2; // +3 dB on rest cues only
       output.connect(context.destination);
-      const base = context.currentTime;
+      const base = context.currentTime + (testing ? 0.25 : 0);
       const cueOutput = output;
       // Each voice is one count, regardless of how many notes it contains.
       const [low, high] = notes;
@@ -1904,7 +1936,7 @@
           gain.gain.exponentialRampToValueAtTime(0.0001, end);
           tone.connect(gain).connect(cueOutput);
           tone.onended = () => {
-            if (--remaining === 0 && output === cueOutput) stopCue();
+            if (--remaining === 0 && output === cueOutput && !testing) stopCue();
           };
           tone.start(time);
           tone.stop(end);
@@ -1918,7 +1950,7 @@
     }
 
     function renderButton() {
-      test.disabled = !enabled || !!restoreSession;
+      test.disabled = !enabled || !!restoreVolume;
       button.setAttribute('aria-checked', String(enabled));
       button.title = enabled ? 'Disattiva suoni recupero' : 'Attiva suoni recupero';
     }

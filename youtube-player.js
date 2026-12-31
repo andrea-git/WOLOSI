@@ -2,6 +2,7 @@
 'use strict';
 const panel=document.getElementById('youtubePanel'), status=document.getElementById('ytStatus'), form=document.getElementById('ytForm'), input=document.getElementById('ytQuery'), results=document.getElementById('ytResults'), frame=document.getElementById('ytFrame');
 let player, ready=false, selected='', position=0, generation=0, loading;
+window.wolosiYouTubePlayer = () => ready && panel.open ? player : null;
 const key='wolosi-youtube:v1';
 try {const saved=JSON.parse(localStorage.getItem(key)||'{}'); selected=/^[\w-]{11}$/.test(saved.id)?saved.id:''; position=Math.max(0,Number(saved.seconds)||0);} catch {}
 function remember(){try {if(ready && player) position=Number(player.getCurrentTime())||0; if(selected)localStorage.setItem(key,JSON.stringify({id:selected,seconds:position}));}catch{}}
