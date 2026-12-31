@@ -1785,167 +1785,40 @@
     try { enabled = localStorage.getItem(storageKey) !== 'off'; } catch {}
     let context, output, start, previousMs = 0, request = 0, preview = false;
 
-    const test = document.getElementById('duckTest');
-    const result = document.getElementById('duckResult');
-    const delayed = document.getElementById('delayedTest');
-    const timing = document.getElementById('testTiming');
-    let restoreAudio, testTimeout, reportTimeout, countdown, wasHidden, delayedRun = false;
-
-    function clearCountdown() {
-      if (!countdown) return;
-      clearTimeout(countdown);
-      countdown = null;
-      delayed.textContent = 'TEST 10s';
-      renderButton();
-    }
-
-    delayed.addEventListener('click', () => {
-      if (countdown) {
-        clearCountdown();
-        timing.textContent = 'Test annullato';
-        return;
-      }
-      if (!enabled || restoreAudio) return;
-      const player = window.wolosiYouTubePlayer?.();
-      if (!player || player.getPlayerState() !== 1 || player.isMuted()) {
-        timing.textContent = 'Avvia YouTube con audio';
-        return;
-      }
-      unlock(); // Start Web Audio while the user gesture is still active.
-      clearTimeout(reportTimeout);
-      result.textContent = '';
-      timing.textContent = 'Ora cambia app';
-      const due = Date.now() + 10000;
-      wasHidden = false;
-      function tick() {
-        const left = due - Date.now();
-        if (left > 0) {
-          delayed.textContent = 'Annulla · ' + Math.ceil(left / 1000) + 's';
-          countdown = setTimeout(tick, Math.min(1000, left));
-          return;
-        }
-        clearCountdown();
-        const where = document.hidden ? 'Background' : wasHidden ? 'Al rientro' : 'In primo piano';
-        timing.textContent = where + ' · ' + (10 - left / 1000).toFixed(1) + ' s';
-        if (left < -1500) {
-          result.textContent = 'Timer in ritardo, prova saltata';
-          return;
-        }
-        if (window.wolosiYouTubePlayer?.() !== player) {
-          result.textContent = 'Player cambiato';
-          return;
-        }
-        runTest(true);
-      }
-      tick();
-      renderButton();
-    });
-
     const retry = document.getElementById('restoreYT');
-    function unmute(player, message) {
+    let mutedPlayer, restoreTimeout, checkTimeout;
+
+    function restorePlayer(player) {
       try { player.unMute(); } catch {}
-      clearTimeout(reportTimeout);
-      reportTimeout = setTimeout(() => {
-        if (window.wolosiYouTubePlayer?.() !== player) {
-          result.textContent = '';
-          return;
-        }
-        try {
-          if (player.isMuted() === false) {
-            result.textContent = player.getPlayerState() === 2 ? 'Premi Play su YouTube' : message;
-            return;
-          }
-        } catch {}
-        result.textContent = 'Verifica audio YouTube';
+      clearTimeout(checkTimeout);
+      checkTimeout = setTimeout(() => {
+        if (window.wolosiYouTubePlayer?.() !== player) return;
+        try { if (!player.isMuted()) return; } catch {}
         retry.hidden = false;
         retry.onclick = () => {
           retry.hidden = true;
-          if (window.wolosiYouTubePlayer?.() === player) unmute(player, 'Audio YT attivo');
+          if (window.wolosiYouTubePlayer?.() === player) restorePlayer(player);
         };
       }, 400);
     }
 
-    function finishTest() {
-      if (!restoreAudio) return;
-      clearTimeout(testTimeout);
-      try { restoreAudio(); } catch { result.textContent = 'Verifica il volume YouTube'; }
-      restoreAudio = null;
-      test.textContent = 'Prova muto';
-      delayedRun = false;
-      renderButton();
+    function playingYouTube() {
+      try {
+        const player = window.wolosiYouTubePlayer?.();
+        if (player?.getPlayerState() === 1 && player.isMuted() === false) return player;
+      } catch {}
+      return null;
     }
 
-    test.addEventListener('click', () => runTest(false));
-    async function runTest(background) {
-      if (!background) timing.textContent = '';
-      if (!enabled || restoreAudio) return;
-      if (output && !preview) {
-        result.textContent = 'Avviso di recupero in corso';
-        return;
-      }
-      stopCue();
-      const token = request;
-      const player = window.wolosiYouTubePlayer?.();
-      try {
-        if (!player || player.getPlayerState() !== 1) {
-          if (background) {
-            result.textContent = 'YouTube fermo · solo segnale';
-            await play(cues[0], true);
-            if (token === request && !output) timing.textContent += ' · audio non avviato';
-            return;
-          }
-          result.textContent = 'Avvia YouTube in WOLOSI';
-          return;
-        }
-        if (player.isMuted()) {
-          result.textContent = 'YouTube già muto';
-          return;
-        }
-        clearTimeout(reportTimeout);
-        retry.hidden = true;
-        let muted = false;
-        const sample = setTimeout(() => {
-          try { muted = player.isMuted(); } catch {}
-          result.textContent = muted ? 'YT in muto' : 'Muto non rilevato';
-        }, 500);
-        restoreAudio = () => {
-          clearTimeout(sample);
-          unmute(player, muted ? 'YT attivo → muto → attivo' : 'Muto non rilevato');
-        };
-        result.textContent = 'Prova in corso…';
-        player.mute();
-      } catch {
-        finishTest();
-        result.textContent = 'Verifica audio YouTube';
-        return;
-      }
-      delayedRun = background;
-      delayed.disabled = true;
-      test.disabled = true;
-      test.textContent = 'In prova…';
-      testTimeout = setTimeout(() => {
-        if (background && !output) timing.textContent += ' · audio non avviato';
-        stopCue();
-      }, 1150);
-      try {
-        await play(cues[0], true, true);
-        if (token === request && !output) throw new Error();
-        if (background && token === request) timing.textContent += ' · segnale programmato';
-      } catch {
-        if (token === request) {
-          stopCue();
-          timing.textContent = 'Audio non disponibile';
-        }
-      }
-    }
-    window.addEventListener('pagehide', () => { if (restoreAudio) stopCue(); });
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden && countdown) wasHidden = true;
-      if (document.hidden && restoreAudio && !delayedRun) stopCue();
-    });
+    window.addEventListener('pagehide', () => { if (mutedPlayer) stopCue(); });
 
     function stopCue() {
-      finishTest();
+      clearTimeout(restoreTimeout);
+      if (mutedPlayer) {
+        const player = mutedPlayer;
+        mutedPlayer = null;
+        restorePlayer(player);
+      }
       request++;
       preview = false;
       output?.disconnect();
@@ -1963,8 +1836,8 @@
       } catch { return false; }
     }
 
-    async function play({ notes, repeats }, isPreview = false, testing = false) {
-      if (!testing) stopCue();
+    async function play({ notes, repeats }, isPreview = false) {
+      stopCue();
       preview = isPreview;
       const token = request;
       const deadline = Date.now() + 1200;
@@ -1972,7 +1845,9 @@
       output = context.createGain();
       output.gain.value = Math.SQRT2; // +3 dB on rest cues only
       output.connect(context.destination);
-      const base = context.currentTime + (testing ? 0.15 : 0);
+      const player = isPreview ? null : playingYouTube();
+      const base = context.currentTime + (player ? 0.15 : 0);
+      let lastEnd = base;
       const cueOutput = output;
       // Each voice is one count, regardless of how many notes it contains.
       const [low, high] = notes;
@@ -1997,6 +1872,7 @@
           const gain = context.createGain();
           const time = base + n * 0.95 + (note.offset || 0);
           const end = time + note.duration;
+          lastEnd = Math.max(lastEnd, end);
           const peak = note.peak ?? 0.16;
           tone.type = note.type || 'sine';
           tone.frequency.setValueAtTime(note.hz, time);
@@ -2013,11 +1889,22 @@
           gain.gain.exponentialRampToValueAtTime(0.0001, end);
           tone.connect(gain).connect(cueOutput);
           tone.onended = () => {
-            if (--remaining === 0 && output === cueOutput && !testing) stopCue();
+            if (--remaining === 0 && output === cueOutput) stopCue();
           };
           tone.start(time);
           tone.stop(end);
         }
+      }
+      // Only mute once the entire sequence is scheduled. Keep a fallback
+      // in case Web Audio is suspended before the final ended event.
+      if (player) {
+        clearTimeout(checkTimeout);
+        retry.hidden = true;
+        mutedPlayer = player;
+        restoreTimeout = setTimeout(() => {
+          if (output === cueOutput) stopCue();
+        }, (lastEnd - context.currentTime) * 1000 + 300);
+        try { player.mute(); } catch { restorePlayer(player); mutedPlayer = null; }
       }
     }
 
@@ -2027,18 +1914,12 @@
     }
 
     function renderButton() {
-      test.disabled = !enabled || !!restoreAudio || !!countdown;
-      delayed.disabled = !enabled || !!restoreAudio;
       button.setAttribute('aria-checked', String(enabled));
       button.title = enabled ? 'Disattiva suoni recupero' : 'Attiva suoni recupero';
     }
     renderButton();
     button.addEventListener('click', () => {
       enabled = !enabled;
-      if (!enabled && countdown) {
-        clearCountdown();
-        timing.textContent = 'Test annullato';
-      }
       try { localStorage.setItem(storageKey, enabled ? 'on' : 'off'); } catch {}
       renderButton();
       previousMs = stopwatchElapsedMs();

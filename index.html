@@ -263,9 +263,7 @@ html[data-theme=dark] .app #exerciseList .exercise-card:not(.day-summary){backgr
 #exerciseList .history-rir{font-size:9px;line-height:1}
 #exerciseList .history-stack{gap:1px}
 #restSoundChoice{display:block;width:118px;max-width:100%;margin-top:5px;padding:4px 6px;min-height:32px;border-radius:8px;cursor:pointer}
-#testTiming:not(:empty),#duckResult:not(:empty){display:block;max-width:118px;margin-top:4px;font-size:12px;line-height:1.3;font-variant-numeric:tabular-nums}
-#duckTest,#delayedTest,#restoreYT:not([hidden]){display:block;width:118px;max-width:100%;margin-top:5px;padding:5px 2px;min-height:32px;font-size:12px;font-weight:650;border-radius:8px;cursor:pointer}
-#duckTest:disabled,#delayedTest:disabled{opacity:.6;cursor:default}
+#restoreYT:not([hidden]){display:block;width:118px;max-width:100%;margin-top:5px;padding:5px 2px;min-height:32px;font-size:12px;font-weight:650;border-radius:8px;cursor:pointer}
 #restSoundToggle{display:grid;place-items:center;padding:0}
 #restSoundToggle[aria-checked=true] .sound-off,#restSoundToggle[aria-checked=false] .sound-on{display:none}
 #restSoundToggle .sound-off{stroke:#ef4444}
@@ -341,11 +339,7 @@ html[data-theme] .analytics-dialog.analytics-trend .analytics-groups button[aria
           <option value="buzzer">Cicalino</option>
           <option value="whistle">Fischio</option>
         </select>
-        <button id="duckTest" type="button" aria-live="polite">Prova muto</button>
-        <button id="delayedTest" type="button">TEST 10s</button>
-        <output id="testTiming" aria-live="polite"></output>
         <button id="restoreYT" type="button" hidden>Riattiva audio</button>
-        <output id="duckResult" aria-live="polite"></output>
       </div>
       <div class="sync-wrap"><span id="syncStatus" class="sync-status">Cloud…</span><div class="actions">
         <button id="restSoundToggle" type="button" class="icon-btn" role="switch" aria-label="Suoni recupero" aria-checked="true">
@@ -590,7 +584,7 @@ html[data-theme] .analytics-dialog.analytics-trend .analytics-groups button[aria
     </div>
   </div>
 
-  <script src="./app.js?v=10.45-background-test" defer></script>
+  <script src="./app.js?v=10.46-rest-mute" defer></script>
 <script src="./youtube-player.js?v=6-yt-volume" defer></script>
 </body>
 </html>
