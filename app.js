@@ -1787,7 +1787,59 @@
 
     const test = document.getElementById('duckTest');
     const result = document.getElementById('duckResult');
-    let restoreAudio, testTimeout, reportTimeout;
+    const delayed = document.getElementById('delayedTest');
+    const timing = document.getElementById('testTiming');
+    let restoreAudio, testTimeout, reportTimeout, countdown, wasHidden, delayedRun = false;
+
+    function clearCountdown() {
+      if (!countdown) return;
+      clearTimeout(countdown);
+      countdown = null;
+      delayed.textContent = 'TEST 10s';
+      renderButton();
+    }
+
+    delayed.addEventListener('click', () => {
+      if (countdown) {
+        clearCountdown();
+        timing.textContent = 'Test annullato';
+        return;
+      }
+      if (!enabled || restoreAudio) return;
+      const player = window.wolosiYouTubePlayer?.();
+      if (!player || player.getPlayerState() !== 1 || player.isMuted()) {
+        timing.textContent = 'Avvia YouTube con audio';
+        return;
+      }
+      unlock(); // Start Web Audio while the user gesture is still active.
+      clearTimeout(reportTimeout);
+      result.textContent = '';
+      timing.textContent = 'Ora cambia app';
+      const due = Date.now() + 10000;
+      wasHidden = false;
+      function tick() {
+        const left = due - Date.now();
+        if (left > 0) {
+          delayed.textContent = 'Annulla · ' + Math.ceil(left / 1000) + 's';
+          countdown = setTimeout(tick, Math.min(1000, left));
+          return;
+        }
+        clearCountdown();
+        const where = document.hidden ? 'Background' : wasHidden ? 'Al rientro' : 'In primo piano';
+        timing.textContent = where + ' · ' + (10 - left / 1000).toFixed(1) + ' s';
+        if (left < -1500) {
+          result.textContent = 'Timer in ritardo, prova saltata';
+          return;
+        }
+        if (window.wolosiYouTubePlayer?.() !== player) {
+          result.textContent = 'Player cambiato';
+          return;
+        }
+        runTest(true);
+      }
+      tick();
+      renderButton();
+    });
 
     const retry = document.getElementById('restoreYT');
     function unmute(player, message) {
@@ -1819,13 +1871,16 @@
       try { restoreAudio(); } catch { result.textContent = 'Verifica il volume YouTube'; }
       restoreAudio = null;
       test.textContent = 'Prova muto';
-      test.disabled = !enabled;
+      delayedRun = false;
+      renderButton();
     }
 
-    test.addEventListener('click', async () => {
+    test.addEventListener('click', () => runTest(false));
+    async function runTest(background) {
+      if (!background) timing.textContent = '';
       if (!enabled || restoreAudio) return;
       if (output && !preview) {
-        alert('Attendi la fine del segnale di recupero.');
+        result.textContent = 'Avviso di recupero in corso';
         return;
       }
       stopCue();
@@ -1833,6 +1888,12 @@
       const player = window.wolosiYouTubePlayer?.();
       try {
         if (!player || player.getPlayerState() !== 1) {
+          if (background) {
+            result.textContent = 'YouTube fermo · solo segnale';
+            await play(cues[0], true);
+            if (token === request && !output) timing.textContent += ' · audio non avviato';
+            return;
+          }
           result.textContent = 'Avvia YouTube in WOLOSI';
           return;
         }
@@ -1858,22 +1919,29 @@
         result.textContent = 'Verifica audio YouTube';
         return;
       }
+      delayedRun = background;
+      delayed.disabled = true;
       test.disabled = true;
       test.textContent = 'In prova…';
-      testTimeout = setTimeout(stopCue, 1150);
+      testTimeout = setTimeout(() => {
+        if (background && !output) timing.textContent += ' · audio non avviato';
+        stopCue();
+      }, 1150);
       try {
         await play(cues[0], true, true);
         if (token === request && !output) throw new Error();
+        if (background && token === request) timing.textContent += ' · segnale programmato';
       } catch {
         if (token === request) {
           stopCue();
-          alert('Impossibile riprodurre il suono di prova.');
+          timing.textContent = 'Audio non disponibile';
         }
       }
-    });
+    }
     window.addEventListener('pagehide', () => { if (restoreAudio) stopCue(); });
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden && restoreAudio) stopCue();
+      if (document.hidden && countdown) wasHidden = true;
+      if (document.hidden && restoreAudio && !delayedRun) stopCue();
     });
 
     function stopCue() {
@@ -1959,13 +2027,18 @@
     }
 
     function renderButton() {
-      test.disabled = !enabled || !!restoreAudio;
+      test.disabled = !enabled || !!restoreAudio || !!countdown;
+      delayed.disabled = !enabled || !!restoreAudio;
       button.setAttribute('aria-checked', String(enabled));
       button.title = enabled ? 'Disattiva suoni recupero' : 'Attiva suoni recupero';
     }
     renderButton();
     button.addEventListener('click', () => {
       enabled = !enabled;
+      if (!enabled && countdown) {
+        clearCountdown();
+        timing.textContent = 'Test annullato';
+      }
       try { localStorage.setItem(storageKey, enabled ? 'on' : 'off'); } catch {}
       renderButton();
       previousMs = stopwatchElapsedMs();
