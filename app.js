@@ -1785,7 +1785,58 @@
     try { enabled = localStorage.getItem(storageKey) !== 'off'; } catch {}
     let context, output, start, previousMs = 0, request = 0, preview = false;
 
+    const test = document.getElementById('duckTest');
+    let restoreSession, testTimeout;
+
+    function finishTest() {
+      if (!restoreSession) return;
+      clearTimeout(testTimeout);
+      try { restoreSession(); } catch {}
+      restoreSession = null;
+      test.textContent = 'Prova ducking';
+      test.disabled = !enabled;
+    }
+
+    test.addEventListener('click', async () => {
+      if (!enabled || restoreSession) return;
+      if (output && !preview) {
+        alert('Attendi la fine del segnale di recupero.');
+        return;
+      }
+      stopCue();
+      const token = request;
+      try {
+        const session = navigator.audioSession;
+        if (!session || !session.type) throw new Error();
+        const previous = session.type;
+        restoreSession = () => { session.type = previous; };
+        session.type = 'transient';
+        if (session.type !== 'transient') throw new Error();
+      } catch {
+        finishTest();
+        alert('Questo browser non supporta la prova di ducking audio.');
+        return;
+      }
+      test.disabled = true;
+      test.textContent = 'In prova…';
+      testTimeout = setTimeout(stopCue, 2500);
+      try {
+        await play(cues[0], true, true);
+        if (token === request && !output) throw new Error();
+      } catch {
+        if (token === request) {
+          stopCue();
+          alert('Impossibile riprodurre il suono di prova.');
+        }
+      }
+    });
+    window.addEventListener('pagehide', () => { if (restoreSession) stopCue(); });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && restoreSession) stopCue();
+    });
+
     function stopCue() {
+      finishTest();
       request++;
       preview = false;
       output?.disconnect();
@@ -1803,8 +1854,8 @@
       } catch { return false; }
     }
 
-    async function play({ notes, repeats }, isPreview = false) {
-      stopCue();
+    async function play({ notes, repeats }, isPreview = false, testing = false) {
+      if (!testing) stopCue();
       preview = isPreview;
       const token = request;
       const deadline = Date.now() + 1200;
@@ -1867,6 +1918,7 @@
     }
 
     function renderButton() {
+      test.disabled = !enabled || !!restoreSession;
       button.setAttribute('aria-checked', String(enabled));
       button.title = enabled ? 'Disattiva suoni recupero' : 'Attiva suoni recupero';
     }

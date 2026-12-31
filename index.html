@@ -263,6 +263,8 @@ html[data-theme=dark] .app #exerciseList .exercise-card:not(.day-summary){backgr
 #exerciseList .history-rir{font-size:9px;line-height:1}
 #exerciseList .history-stack{gap:1px}
 #restSoundChoice{display:block;width:118px;max-width:100%;margin-top:5px;padding:4px 6px;min-height:32px;border-radius:8px;cursor:pointer}
+#duckTest{display:block;width:118px;max-width:100%;margin-top:5px;padding:5px 2px;min-height:32px;font-size:12px;font-weight:650;border-radius:8px;cursor:pointer}
+#duckTest:disabled{opacity:.6;cursor:default}
 #restSoundToggle{display:grid;place-items:center;padding:0}
 #restSoundToggle[aria-checked=true] .sound-off,#restSoundToggle[aria-checked=false] .sound-on{display:none}
 #restSoundToggle .sound-off{stroke:#ef4444}
@@ -338,7 +340,7 @@ html[data-theme] .analytics-dialog.analytics-trend .analytics-groups button[aria
           <option value="buzzer">Cicalino</option>
           <option value="whistle">Fischio</option>
         </select>
-
+        <button id="duckTest" type="button" aria-live="polite">Prova ducking</button>
       </div>
       <div class="sync-wrap"><span id="syncStatus" class="sync-status">Cloud…</span><div class="actions">
         <button id="restSoundToggle" type="button" class="icon-btn" role="switch" aria-label="Suoni recupero" aria-checked="true">
@@ -583,7 +585,7 @@ html[data-theme] .analytics-dialog.analytics-trend .analytics-groups button[aria
     </div>
   </div>
 
-  <script src="./app.js?v=10.41-scroll-total" defer></script>
+  <script src="./app.js?v=10.42-duck-test" defer></script>
 <script src="./youtube-player.js?v=5-camera" defer></script>
 </body>
 </html>
