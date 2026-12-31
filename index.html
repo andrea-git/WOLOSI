@@ -262,10 +262,11 @@ html[data-theme=dark] .app #exerciseList .exercise-card:not(.day-summary){backgr
 #exerciseList .set-row-controls{grid-area:1/1;justify-self:start;display:flex;gap:7px;margin:0}
 #exerciseList .history-open-btn{grid-area:1/2;width:36px}
 #exerciseList .set-row-controls button,#exerciseList .history-open-btn{min-height:31px;height:31px;font-size:12px;padding:4px 10px}
-#exerciseList .stopwatch{grid-area:2/1/3/3;display:grid;grid-template-columns:1fr repeat(3,14%);gap:9px;align-items:center;padding:8px 10px;width:100%;border-radius:10px;border:1px solid var(--rule);background:var(--tint)}
-#exerciseList .stopwatch-display{font-size:20px;text-align:left;border-right:1px solid var(--rule);font-variant-numeric:tabular-nums}
-#exerciseList .stopwatch button{min-width:0;width:100%;height:30px;min-height:0;padding:0;font-size:16px}
-#exerciseList .stopwatch .stopwatch-go{background:#299655!important;color:white!important}
+.session-sticky .workout-total-start-row{margin:4px 0}
+.session-sticky .stopwatch{max-width:330px;margin:0 auto;--rule:#94a3b850;--tint:#8294ae16;display:grid;grid-template-columns:1fr repeat(3,14%);gap:9px;align-items:center;padding:4px 10px;width:100%;border-radius:10px;border:1px solid var(--rule);background:var(--tint)}
+.session-sticky .stopwatch-display{font-size:20px;text-align:left;border-right:1px solid var(--rule);font-variant-numeric:tabular-nums}
+.session-sticky .stopwatch button{min-width:0;width:100%;height:30px;min-height:0;padding:0;font-size:16px}
+.session-sticky .stopwatch .stopwatch-go{background:#299655!important;color:white!important}
 #exerciseList .notes{height:40px;min-height:40px!important;margin-top:4px;padding:6px}
 html[data-theme=dark] #exerciseList :is(.add-set-btn,.history-open-btn){background:#163e32!important;color:#a7f3c1!important;border-color:#326950!important}
 @media(max-width:365px){#exerciseList .exercise-actions button{padding:4px;font-size:10px}#exerciseList .history-main{font-size:10px}}
@@ -369,6 +370,21 @@ html[data-theme] .analytics-dialog.analytics-trend .analytics-groups button[aria
       </div>
       <nav id="dayName" class="muscle-nav" aria-label="Gruppi muscolari della giornata"></nav>
     </div>
+    <div class="workout-total-start-row" aria-label="Avvio cronometro totale workout">
+      <span id="workoutTotalDisplayTop" class="workout-total-display">00:00:00</span>
+      <button id="workoutStartBtn" type="button" class="workout-start-btn">START</button>
+    </div>
+      <div class="stopwatch" role="group" aria-label="Recupero tra le serie">
+        <span class="stopwatch-display">00:00</span>
+        <button type="button" class="stopwatch-go" title="Avvia">▶</button>
+        <button type="button" class="stopwatch-pause" title="Pausa" aria-label="Pausa">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="display:block;margin:auto">
+            <rect x="3" y="1" width="4" height="14" rx="1"/>
+            <rect x="9" y="1" width="4" height="14" rx="1"/>
+          </svg>
+        </button>
+        <button type="button" class="stopwatch-reset" title="Azzera e riparti">↺</button>
+      </div>
     </div>
     <div class="manual-sync-row">
       <div class="sync-messages">
@@ -382,11 +398,6 @@ html[data-theme] .analytics-dialog.analytics-trend .analytics-groups button[aria
         <button id="discardSyncBtn" class="manual-sync-btn discard-sync-btn" type="button" disabled>DISCARD</button>
         <button id="shareWorkoutBtn" type="button" class="copy-last-btn" title="Condividi scheda del giorno su WhatsApp" aria-label="Condividi scheda del giorno su WhatsApp" style="display:inline-flex;align-items:center;gap:6px;min-height:34px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M5 13v7h14v-7"/></svg>Condividi</button>
       </div>
-    </div>
-
-    <div class="workout-total-start-row" aria-label="Avvio cronometro totale workout">
-      <span id="workoutTotalDisplayTop" class="workout-total-display">00:00:00</span>
-      <button id="workoutStartBtn" type="button" class="workout-start-btn">START</button>
     </div>
 
     <section id="exerciseList" class="exercise-list"></section>
@@ -476,17 +487,6 @@ html[data-theme] .analytics-dialog.analytics-trend .analytics-groups button[aria
       </div>
       <div class="table-actions-row">
         <button type="button" class="history-open-btn" title="Confronto storico completo" aria-label="Apri confronto storico completo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="display:block;margin:auto"><path d="M3 3v18h18"/><path d="M7 16v-4m5 4V8m5 8V5"/><path d="m6 8 5-4 4 2 5-4"/></svg></button>
-        <div class="stopwatch">
-          <span class="stopwatch-display">00:00</span>
-          <button type="button" class="stopwatch-go" title="Avvia">▶</button>
-          <button type="button" class="stopwatch-pause" title="Pausa" aria-label="Pausa">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="display:block;margin:auto">
-              <rect x="3" y="1" width="4" height="14" rx="1"/>
-              <rect x="9" y="1" width="4" height="14" rx="1"/>
-            </svg>
-          </button>
-          <button type="button" class="stopwatch-reset" title="Azzera e riparti">↺</button>
-        </div>
         <div class="set-row-controls">
           <button type="button" class="remove-set-btn">− Serie</button>
           <button type="button" class="add-set-btn">+ Serie</button>
@@ -570,7 +570,7 @@ html[data-theme] .analytics-dialog.analytics-trend .analytics-groups button[aria
     </div>
   </div>
 
-  <script src="./app.js?v=10.39-rest-sounds" defer></script>
+  <script src="./app.js?v=10.40-sticky-rest" defer></script>
 <script src="./youtube-player.js?v=5-camera" defer></script>
 </body>
 </html>

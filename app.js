@@ -82,6 +82,7 @@
 
   async function init() {
     wireGlobalEvents();
+    setupStopwatch(document.querySelector('.session-sticky'));
     updateDateButton();
     setSyncStatus('Cloud…', 'working');
 
@@ -924,7 +925,6 @@
         openHistoryModal(day, { ...exercise, name: displayName }, effectiveId);
       });
 
-      setupStopwatch(fragment);
 
       const notes = fragment.querySelector('.notes');
       notes.value = current.notes || '';
