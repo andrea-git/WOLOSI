@@ -82,7 +82,14 @@
 
   async function init() {
     wireGlobalEvents();
-    setupStopwatch(document.querySelector('.session-sticky'));
+    const sessionBar = document.querySelector('.session-sticky');
+    const restBar = document.querySelector('.rest-sticky');
+    const alignRestBar = () => {
+      restBar.style.setProperty('--session-height', sessionBar.getBoundingClientRect().height + 'px');
+    };
+    alignRestBar();
+    new ResizeObserver(alignRestBar).observe(sessionBar);
+    setupStopwatch(restBar);
     updateDateButton();
     setSyncStatus('Cloud…', 'working');
 
@@ -383,7 +390,8 @@
 
   function scrollBelowSessionBar(element, behavior = 'auto') {
     const sticky = document.querySelector('.session-sticky');
-    const height = sticky?.getBoundingClientRect().height || 0;
+    const height = sticky.getBoundingClientRect().height +
+      document.querySelector('.rest-sticky').getBoundingClientRect().height;
     const top = window.scrollY + element.getBoundingClientRect().top - height - 12;
     window.scrollTo({ top: Math.max(0, top), behavior });
   }

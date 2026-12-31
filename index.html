@@ -46,7 +46,8 @@
 html[data-theme="dark"] .youtube-panel,html[data-theme="dark"] .yt-form button,html[data-theme="dark"] .yt-result{background:#172131;color:#f1f5f9;border-color:#35445a}
 </style>
 <style>
-.session-sticky{position:sticky;top:0;z-index:12;background:#e5e7eb;padding-bottom:5px}
+.session-sticky,.rest-sticky{position:sticky;top:0;z-index:12;background:#e5e7eb;padding-bottom:5px}
+.rest-sticky{top:var(--session-height,0px);z-index:11}
 .session-sticky #tabs{position:static;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:0 0 6px;background:transparent}
 .session-sticky #tabs button{min-width:0;padding:7px 0;font-size:14px}
 .session-date-bar{border:2px solid #15803d;border-radius:10px;padding:7px 10px;background:#f0fdf4;color:#166534}
@@ -62,7 +63,7 @@ html[data-theme="dark"] .youtube-panel,html[data-theme="dark"] .yt-form button,h
 .session-date-actions button{font-size:11px;font-weight:800;border:1px solid currentColor;border-radius:6px;padding:5px 8px;background:transparent;color:inherit}
 .session-date-actions button[hidden]{display:none}
 #goTodayBtn{background:#166534;color:white;border-color:#166534}
-html[data-theme="dark"] .session-sticky{background:#0e1420}
+html[data-theme="dark"] :is(.session-sticky,.rest-sticky){background:#0e1420}
 html[data-theme="dark"] .session-date-bar{background:#142c24;color:#86efac;border-color:#4ade80}
 html[data-theme="dark"] .app{--session-border:#4ade80}
 html[data-theme="dark"] .app:has(#sessionDateBar[data-mode="unlocked"]){--session-border:#fb923c}
@@ -262,11 +263,11 @@ html[data-theme=dark] .app #exerciseList .exercise-card:not(.day-summary){backgr
 #exerciseList .set-row-controls{grid-area:1/1;justify-self:start;display:flex;gap:7px;margin:0}
 #exerciseList .history-open-btn{grid-area:1/2;width:36px}
 #exerciseList .set-row-controls button,#exerciseList .history-open-btn{min-height:31px;height:31px;font-size:12px;padding:4px 10px}
-.session-sticky .workout-total-start-row{margin:4px 0}
-.session-sticky .stopwatch{max-width:330px;margin:0 auto;--rule:#94a3b850;--tint:#8294ae16;display:grid;grid-template-columns:1fr repeat(3,14%);gap:9px;align-items:center;padding:4px 10px;width:100%;border-radius:10px;border:1px solid var(--rule);background:var(--tint)}
-.session-sticky .stopwatch-display{font-size:20px;text-align:left;border-right:1px solid var(--rule);font-variant-numeric:tabular-nums}
-.session-sticky .stopwatch button{min-width:0;width:100%;height:30px;min-height:0;padding:0;font-size:16px}
-.session-sticky .stopwatch .stopwatch-go{background:#299655!important;color:white!important}
+.app .workout-total-start-row{margin:4px 0}
+.rest-sticky .stopwatch{max-width:330px;margin:0 auto;--rule:#94a3b850;--tint:#8294ae16;display:grid;grid-template-columns:1fr repeat(3,14%);gap:9px;align-items:center;padding:4px 10px;width:100%;border-radius:10px;border:1px solid var(--rule);background:var(--tint)}
+.rest-sticky .stopwatch-display{font-size:20px;text-align:left;border-right:1px solid var(--rule);font-variant-numeric:tabular-nums}
+.rest-sticky .stopwatch button{min-width:0;width:100%;height:30px;min-height:0;padding:0;font-size:16px}
+.rest-sticky .stopwatch .stopwatch-go{background:#299655!important;color:white!important}
 #exerciseList .notes{height:40px;min-height:40px!important;margin-top:4px;padding:6px}
 html[data-theme=dark] #exerciseList :is(.add-set-btn,.history-open-btn){background:#163e32!important;color:#a7f3c1!important;border-color:#326950!important}
 @media(max-width:365px){#exerciseList .exercise-actions button{padding:4px;font-size:10px}#exerciseList .history-main{font-size:10px}}
@@ -370,10 +371,12 @@ html[data-theme] .analytics-dialog.analytics-trend .analytics-groups button[aria
       </div>
       <nav id="dayName" class="muscle-nav" aria-label="Gruppi muscolari della giornata"></nav>
     </div>
+    </div>
     <div class="workout-total-start-row" aria-label="Avvio cronometro totale workout">
       <span id="workoutTotalDisplayTop" class="workout-total-display">00:00:00</span>
       <button id="workoutStartBtn" type="button" class="workout-start-btn">START</button>
     </div>
+    <div class="rest-sticky">
       <div class="stopwatch" role="group" aria-label="Recupero tra le serie">
         <span class="stopwatch-display">00:00</span>
         <button type="button" class="stopwatch-go" title="Avvia">▶</button>
@@ -570,7 +573,7 @@ html[data-theme] .analytics-dialog.analytics-trend .analytics-groups button[aria
     </div>
   </div>
 
-  <script src="./app.js?v=10.40-sticky-rest" defer></script>
+  <script src="./app.js?v=10.41-scroll-total" defer></script>
 <script src="./youtube-player.js?v=5-camera" defer></script>
 </body>
 </html>
