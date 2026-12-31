@@ -24,6 +24,7 @@
       applyTheme(theme);
       document.addEventListener('DOMContentLoaded', () => {
         applyTheme(theme);
+        document.getElementById('reloadApp').addEventListener('click', () => window.location.reload());
         document.getElementById('themeToggle').addEventListener('click', () => {
           theme = theme === 'dark' ? 'light' : 'dark';
           applyTheme(theme);
@@ -263,6 +264,8 @@ html[data-theme=dark] .app #exerciseList .exercise-card:not(.day-summary){backgr
 #exerciseList .history-rir{font-size:9px;line-height:1}
 #exerciseList .history-stack{gap:1px}
 #restSoundChoice{display:block;width:118px;max-width:100%;margin-top:5px;padding:4px 6px;min-height:32px;border-radius:8px;cursor:pointer}
+#reloadApp{display:grid;place-items:center;padding:0}
+@media(max-width:350px){.topbar .actions{gap:2px}.topbar>div:first-child{min-width:0}}
 #duckTest{display:block;width:118px;max-width:100%;margin-top:5px;padding:5px 2px;min-height:32px;font-size:12px;font-weight:650;border-radius:8px;cursor:pointer}
 #duckTest:disabled{opacity:.6;cursor:default}
 #restSoundToggle{display:grid;place-items:center;padding:0}
@@ -353,6 +356,9 @@ html[data-theme] .analytics-dialog.analytics-trend .analytics-groups button[aria
         <button id="themeToggle" type="button" class="icon-btn" title="Cambia tema" aria-label="Cambia tema">
           <svg class="theme-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
           <svg class="theme-moon" hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.9 13.35A9 9 0 0 1 10.65 3.1a9 9 0 1 0 10.25 10.25Z"/></svg>
+        </button>
+        <button id="reloadApp" type="button" class="icon-btn" title="Ricarica WOLOSI" aria-label="Ricarica WOLOSI">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6"/></svg>
         </button>
         <button id="exportBtn" class="icon-btn" title="Esporta backup" aria-label="Esporta backup">⇩</button>
         <button id="importBtn" class="icon-btn" title="Importa backup" aria-label="Importa backup">⇧</button>
